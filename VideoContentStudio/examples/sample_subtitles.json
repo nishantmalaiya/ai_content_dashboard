@@ -1,0 +1,14 @@
+{
+    "subtitles": [
+        {"start": 0.0, "end": 3.0, "text": "Welcome to this Python tutorial for beginners."},
+        {"start": 3.0, "end": 6.5, "text": "In this video, we will cover the basics of Python programming."},
+        {"start": 6.5, "end": 10.0, "text": "Python is known for its simplicity and readability."},
+        {"start": 10.0, "end": 14.0, "text": "Let's start by setting up your development environment."},
+        {"start": 14.0, "end": 18.5, "text": "Open your browser and go to python.org to download Python."},
+        {"start": 18.5, "end": 22.0, "text": "Once installed, you can open a terminal and type 'python'."},
+        {"start": 22.0, "end": 26.0, "text": "Now let's write our very first Python program."},
+        {"start": 26.0, "end": 30.0, "text": "Type: print('Hello, World!') and press Enter."},
+        {"start": 30.0, "end": 33.0, "text": "Congratulations! You've written your first Python program."},
+        {"start": 33.0, "end": 36.0, "text": "Thanks for watching. Don't forget to subscribe!"}
+    ]
+}

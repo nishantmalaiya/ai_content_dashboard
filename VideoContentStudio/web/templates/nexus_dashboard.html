@@ -1,0 +1,1033 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nexus Studio — AI Video Content Platform</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <style>
+        *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+        :root {
+            --bg-deep: #06080F;
+            --bg-primary: #080C18;
+            --bg-secondary: #0D1128;
+            --bg-card: rgba(14, 20, 48, 0.75);
+            --bg-card-hover: rgba(20, 28, 64, 0.9);
+            --border-glass: rgba(255, 255, 255, 0.05);
+            --border-glass-hover: rgba(255, 255, 255, 0.10);
+            --text-primary: #EEF2FF;
+            --text-secondary: #8892B8;
+            --text-muted: #5A6380;
+            --purple: #7C5CFC;
+            --purple-glow: rgba(124, 92, 252, 0.35);
+            --purple-soft: rgba(124, 92, 252, 0.12);
+            --blue: #3B82F6;
+            --blue-glow: rgba(59, 130, 246, 0.3);
+            --cyan: #06B6D4;
+            --cyan-glow: rgba(6, 182, 212, 0.3);
+            --pink: #EC4899;
+            --pink-glow: rgba(236, 72, 153, 0.3);
+            --green: #22C55E;
+            --green-glow: rgba(34, 197, 94, 0.3);
+            --orange: #F59E0B;
+            --orange-glow: rgba(245, 158, 11, 0.3);
+            --red: #EF4444;
+            --grad-purple: linear-gradient(135deg, #7C5CFC, #A78BFA);
+            --grad-cyan: linear-gradient(135deg, #06B6D4, #22D3EE);
+            --grad-pink: linear-gradient(135deg, #EC4899, #F472B6);
+            --grad-green: linear-gradient(135deg, #22C55E, #4ADE80);
+            --grad-orange: linear-gradient(135deg, #F59E0B, #FBBF24);
+            --grad-blue: linear-gradient(135deg, #3B82F6, #60A5FA);
+            --sidebar-w: 240px;
+            --radius-sm: 8px;
+            --radius-md: 14px;
+            --radius-lg: 20px;
+            --radius-xl: 24px;
+            --shadow-card: 0 8px 32px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,255,255,0.03);
+            --shadow-glow: 0 8px 32px rgba(124,92,252,0.15);
+            --font: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        html { font-size: 15px; }
+        body {
+            font-family: var(--font);
+            background: var(--bg-deep);
+            color: var(--text-primary);
+            min-height: 100vh;
+            display: flex;
+            -webkit-font-smoothing: antialiased;
+            overflow-x: hidden;
+        }
+        a { text-decoration: none; color: inherit; }
+        button { font-family: inherit; cursor: pointer; border: none; background: none; color: inherit; }
+        input, select, textarea { font-family: inherit; }
+        ::-webkit-scrollbar { width: 4px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: var(--purple-glow); border-radius: 2px; }
+
+        .bg-grid {
+            position: fixed; inset: 0; pointer-events: none; z-index: 0;
+            background-image:
+                linear-gradient(rgba(124,92,252,0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(124,92,252,0.03) 1px, transparent 1px);
+            background-size: 60px 60px;
+        }
+        .bg-glow-1 { position: fixed; top: -15%; left: -10%; width: 60%; height: 60%; background: radial-gradient(ellipse, rgba(124,92,252,0.07), transparent 70%); pointer-events: none; z-index: 0; }
+        .bg-glow-2 { position: fixed; bottom: -20%; right: -15%; width: 60%; height: 60%; background: radial-gradient(ellipse, rgba(6,182,212,0.05), transparent 70%); pointer-events: none; z-index: 0; }
+        .bg-glow-3 { position: fixed; top: 40%; left: 40%; width: 40%; height: 40%; background: radial-gradient(ellipse, rgba(236,72,153,0.03), transparent 70%); pointer-events: none; z-index: 0; }
+
+        .sidebar {
+            position: fixed; top: 0; left: 0; width: var(--sidebar-w); height: 100vh; z-index: 100;
+            display: flex; flex-direction: column;
+            background: rgba(6,8,15,0.92); backdrop-filter: blur(40px);
+            border-right: 1px solid var(--border-glass);
+            overflow-y: auto;
+        }
+        .sidebar-logo { padding: 1.4rem 1rem 1rem; border-bottom: 1px solid var(--border-glass); }
+        .sidebar-logo .logo-row { display: flex; align-items: center; gap: 0.75rem; }
+        .sidebar-logo .logo-icon {
+            width: 38px; height: 38px; border-radius: 10px;
+            background: var(--grad-purple); display: flex; align-items: center; justify-content: center;
+            font-size: 1.05rem; font-weight: 800; color: #fff;
+            box-shadow: 0 4px 20px var(--purple-glow); position: relative;
+        }
+        .sidebar-logo .logo-icon::after {
+            content: ''; position: absolute; inset: -2px; border-radius: 12px;
+            background: linear-gradient(135deg, var(--purple), transparent, var(--cyan));
+            z-index: -1; opacity: 0.4;
+        }
+        .sidebar-logo .logo-text h2 {
+            font-size: 1rem; font-weight: 800;
+            background: linear-gradient(135deg, #EEF2FF, #A78BFA);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+        }
+        .sidebar-logo .logo-text p { font-size: 0.65rem; color: var(--text-muted); margin-top: 1px; letter-spacing: 0.04em; }
+
+        .sidebar-nav { padding: 0.4rem 0; flex: 1; }
+        .sidebar-nav .nav-label {
+            padding: 0.9rem 1rem 0.3rem; font-size: 0.58rem; text-transform: uppercase;
+            letter-spacing: 0.12em; color: var(--text-muted); font-weight: 700;
+        }
+        .sidebar-nav .nav-item {
+            display: flex; align-items: center; gap: 0.7rem;
+            padding: 0.6rem 1rem; margin: 2px 0.5rem; border-radius: 10px;
+            color: var(--text-secondary); font-size: 0.8rem; font-weight: 500;
+            cursor: pointer; transition: var(--transition); width: calc(100% - 1rem); text-align: left;
+            position: relative;
+        }
+        .sidebar-nav .nav-item:hover { color: var(--text-primary); background: rgba(124,92,252,0.06); }
+        .sidebar-nav .nav-item.active {
+            color: #fff;
+            background: linear-gradient(135deg, rgba(124,92,252,0.15), rgba(124,92,252,0.04));
+            box-shadow: inset 3px 0 0 var(--purple);
+        }
+        .sidebar-nav .nav-item .icon { font-size: 0.9rem; width: 20px; text-align: center; opacity: 0.5; transition: var(--transition); }
+        .sidebar-nav .nav-item:hover .icon { opacity: 0.8; }
+        .sidebar-nav .nav-item.active .icon { opacity: 1; color: var(--purple); }
+        .sidebar-nav .nav-item .badge-dot {
+            margin-left: auto; width: 6px; height: 6px; border-radius: 50%;
+            box-shadow: 0 0 6px currentColor;
+        }
+        .sidebar-nav .nav-item .badge-dot.green { color: var(--green); background: var(--green); }
+        .sidebar-nav .nav-item .badge-dot.blue { color: var(--blue); background: var(--blue); }
+        .sidebar-nav .nav-item .badge-dot.orange { color: var(--orange); background: var(--orange); }
+        .sidebar-nav .nav-item .badge-dot.pink { color: var(--pink); background: var(--pink); }
+        .sidebar-nav .nav-item .badge-dot.cyan { color: var(--cyan); background: var(--cyan); }
+        .sidebar-nav .nav-item .badge-count {
+            margin-left: auto; background: rgba(124,92,252,0.12); padding: 1px 7px;
+            border-radius: 8px; font-size: 0.65rem; font-weight: 600; color: var(--purple);
+        }
+
+        .sidebar-footer {
+            padding: 0.6rem 0.5rem 0.8rem;
+            border-top: 1px solid var(--border-glass);
+        }
+        .sidebar-footer .footer-label {
+            font-size: 0.58rem; text-transform: uppercase; letter-spacing: 0.12em;
+            color: var(--text-muted); font-weight: 700; padding: 0 0.5rem 0.4rem;
+        }
+        .sidebar-footer .engine-item {
+            display: flex; align-items: center; gap: 0.45rem;
+            padding: 0.3rem 0.5rem; border-radius: 6px; transition: var(--transition);
+        }
+        .sidebar-footer .engine-item:hover { background: rgba(255,255,255,0.02); }
+        .sidebar-footer .engine-dot {
+            width: 5px; height: 5px; border-radius: 50%; flex-shrink: 0;
+            background: var(--green); box-shadow: 0 0 6px var(--green-glow);
+            animation: pulse-dot 2s infinite;
+        }
+        @keyframes pulse-dot { 0%,100%{opacity:1} 50%{opacity:0.3} }
+        .sidebar-footer .engine-name { font-size: 0.68rem; color: var(--text-secondary); flex: 1; }
+        .sidebar-footer .engine-status {
+            font-size: 0.55rem; padding: 1px 5px; border-radius: 4px;
+            background: rgba(34,197,94,0.08); color: var(--green); font-weight: 600;
+        }
+
+        .main {
+            margin-left: var(--sidebar-w);
+            flex: 1; min-height: 100vh; position: relative; z-index: 1;
+            max-width: calc(100vw - var(--sidebar-w));
+        }
+
+        .topbar {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 0.9rem 1.8rem;
+            border-bottom: 1px solid var(--border-glass);
+            background: rgba(6,8,15,0.6); backdrop-filter: blur(20px);
+            position: sticky; top: 0; z-index: 50; gap: 1rem;
+        }
+        .topbar-left { display: flex; align-items: center; gap: 1.2rem; flex: 1; }
+        .topbar-left .page-title {
+            font-size: 1.05rem; font-weight: 700; letter-spacing: -0.02em;
+            background: linear-gradient(135deg, #EEF2FF, #A78BFA);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+            white-space: nowrap;
+        }
+        .topbar-search { position: relative; flex: 1; max-width: 380px; }
+        .topbar-search input {
+            width: 100%; padding: 0.5rem 0.9rem 0.5rem 2.2rem;
+            border-radius: 10px; border: 1px solid var(--border-glass);
+            background: rgba(255,255,255,0.02);
+            color: var(--text-primary); font-size: 0.8rem;
+            outline: none; transition: var(--transition);
+        }
+        .topbar-search input::placeholder { color: var(--text-muted); }
+        .topbar-search input:focus {
+            border-color: var(--purple);
+            box-shadow: 0 0 0 3px var(--purple-glow), 0 0 20px rgba(124,92,252,0.08);
+            background: rgba(124,92,252,0.04);
+        }
+        .topbar-search svg {
+            position: absolute; left: 10px; top: 50%; transform: translateY(-50%);
+            width: 15px; height: 15px; color: var(--text-muted); pointer-events: none;
+        }
+        .topbar-right { display: flex; align-items: center; gap: 0.65rem; }
+        .topbar-btn {
+            width: 36px; height: 36px; border-radius: 10px;
+            display: flex; align-items: center; justify-content: center;
+            color: var(--text-secondary); font-size: 0.95rem;
+            transition: var(--transition); position: relative;
+            border: 1px solid var(--border-glass); background: rgba(255,255,255,0.02);
+        }
+        .topbar-btn:hover { color: var(--text-primary); border-color: var(--border-glass-hover); background: rgba(255,255,255,0.05); }
+        .topbar-btn .notif-dot {
+            position: absolute; top: 5px; right: 5px;
+            width: 6px; height: 6px; border-radius: 50%;
+            background: var(--pink); box-shadow: 0 0 8px var(--pink-glow);
+        }
+        .topbar-cta {
+            padding: 0.5rem 1.3rem; border-radius: 10px;
+            background: var(--grad-purple); color: #fff; font-weight: 600; font-size: 0.8rem;
+            box-shadow: 0 4px 20px var(--purple-glow);
+            transition: var(--transition);
+            display: flex; align-items: center; gap: 0.35rem; white-space: nowrap;
+        }
+        .topbar-cta:hover { transform: translateY(-2px); box-shadow: 0 8px 30px rgba(124,92,252,0.4); }
+
+        .content { padding: 1.5rem 1.8rem 2rem; position: relative; z-index: 1; }
+
+        .stats-row {
+            display: grid;
+            grid-template-columns: repeat(6, 1fr);
+            gap: 0.9rem;
+            margin-bottom: 1.5rem;
+        }
+        .stat-card {
+            background: var(--bg-card);
+            backdrop-filter: blur(20px) saturate(1.2);
+            border: 1px solid var(--border-glass);
+            border-radius: var(--radius-lg);
+            padding: 1.15rem 1.15rem 1rem;
+            box-shadow: var(--shadow-card);
+            transition: var(--transition);
+            position: relative; overflow: hidden;
+        }
+        .stat-card::before {
+            content: ''; position: absolute; top: 0; left: 1.2rem; right: 1.2rem; height: 2px;
+            border-radius: 0 0 4px 4px;
+        }
+        .stat-card.purple::before { background: var(--purple); box-shadow: 0 0 12px var(--purple-glow); }
+        .stat-card.cyan::before { background: var(--cyan); box-shadow: 0 0 12px var(--cyan-glow); }
+        .stat-card.green::before { background: var(--green); box-shadow: 0 0 12px var(--green-glow); }
+        .stat-card.blue::before { background: var(--blue); box-shadow: 0 0 12px var(--blue-glow); }
+        .stat-card.pink::before { background: var(--pink); box-shadow: 0 0 12px var(--pink-glow); }
+        .stat-card.orange::before { background: var(--orange); box-shadow: 0 0 12px var(--orange-glow); }
+        .stat-card:hover {
+            transform: translateY(-3px);
+            border-color: var(--border-glass-hover);
+        }
+        .stat-card .stat-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.7rem; }
+        .stat-card .stat-icon {
+            width: 38px; height: 38px; border-radius: 10px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 0.95rem;
+        }
+        .stat-card .stat-icon.purple { background: rgba(124,92,252,0.1); color: var(--purple); box-shadow: 0 0 12px rgba(124,92,252,0.12); }
+        .stat-card .stat-icon.cyan { background: rgba(6,182,212,0.1); color: var(--cyan); box-shadow: 0 0 12px rgba(6,182,212,0.12); }
+        .stat-card .stat-icon.green { background: rgba(34,197,94,0.1); color: var(--green); box-shadow: 0 0 12px rgba(34,197,94,0.12); }
+        .stat-card .stat-icon.blue { background: rgba(59,130,246,0.1); color: var(--blue); box-shadow: 0 0 12px rgba(59,130,246,0.12); }
+        .stat-card .stat-icon.pink { background: rgba(236,72,153,0.1); color: var(--pink); box-shadow: 0 0 12px rgba(236,72,153,0.12); }
+        .stat-card .stat-icon.orange { background: rgba(245,158,11,0.1); color: var(--orange); box-shadow: 0 0 12px rgba(245,158,11,0.12); }
+        .stat-card .stat-trend {
+            font-size: 0.65rem; font-weight: 600; padding: 2px 7px; border-radius: 20px;
+            display: flex; align-items: center; gap: 3px;
+        }
+        .stat-card .stat-trend.up { background: rgba(34,197,94,0.08); color: var(--green); }
+        .stat-card .stat-trend.down { background: rgba(239,68,68,0.08); color: var(--red); }
+        .stat-card .stat-number { font-size: 1.5rem; font-weight: 800; color: var(--text-primary); letter-spacing: -0.03em; }
+        .stat-card .stat-label { font-size: 0.7rem; color: var(--text-muted); margin-top: 0.05rem; font-weight: 500; }
+        .stat-card .stat-chart { margin-top: 0.45rem; height: 28px; width: 100%; }
+        .stat-card .stat-chart svg { width: 100%; height: 100%; }
+
+        .dash-grid { display: grid; grid-template-columns: 1.5fr 1fr; gap: 1.2rem; margin-bottom: 1.2rem; }
+
+        .pipeline-card {
+            background: var(--bg-card);
+            backdrop-filter: blur(20px) saturate(1.2);
+            border: 1px solid var(--border-glass);
+            border-radius: var(--radius-lg);
+            padding: 1.2rem 1.4rem 1.4rem;
+            box-shadow: var(--shadow-card);
+            transition: var(--transition);
+        }
+        .pipeline-card:hover { border-color: var(--border-glass-hover); }
+        .pipeline-card .pc-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.1rem; }
+        .pipeline-card .pc-header h3 { font-size: 0.9rem; font-weight: 700; color: var(--text-primary); }
+        .pipeline-card .pc-header .pc-badge {
+            font-size: 0.62rem; padding: 3px 9px; border-radius: 20px;
+            background: rgba(6,182,212,0.08); color: var(--cyan);
+            border: 1px solid rgba(6,182,212,0.12); font-weight: 600;
+        }
+        .pipeline-nodes { display: flex; align-items: flex-start; justify-content: space-between; position: relative; gap: 0.4rem; }
+        .pipeline-node { display: flex; flex-direction: column; align-items: center; gap: 0.4rem; flex: 1; position: relative; z-index: 1; }
+        .pipeline-node .node-circle {
+            width: 46px; height: 46px; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 1.05rem;
+            background: rgba(255,255,255,0.02);
+            border: 2px solid rgba(255,255,255,0.05);
+            transition: var(--transition);
+        }
+        .pipeline-node.completed .node-circle { border-color: var(--green); background: rgba(34,197,94,0.08); box-shadow: 0 0 18px rgba(34,197,94,0.12); }
+        .pipeline-node.completed .node-circle i { color: var(--green); }
+        .pipeline-node.active .node-circle { border-color: var(--purple); background: rgba(124,92,252,0.1); box-shadow: 0 0 25px var(--purple-glow); animation: node-pulse 2s infinite; }
+        .pipeline-node.active .node-circle i { color: var(--purple); }
+        .pipeline-node.pending .node-circle i { color: var(--text-muted); }
+        @keyframes node-pulse { 0%,100%{box-shadow:0 0 20px var(--purple-glow)} 50%{box-shadow:0 0 40px var(--purple-glow),0 0 60px rgba(124,92,252,0.08)} }
+        .pipeline-node .node-label { font-size: 0.65rem; color: var(--text-secondary); font-weight: 500; text-align: center; }
+        .pipeline-node.completed .node-label { color: var(--green); }
+        .pipeline-node.active .node-label { color: var(--purple); }
+
+        .pipeline-line-container { position: absolute; top: 23px; left: 23px; right: 23px; height: 2px; z-index: 0; display: flex; align-items: center; }
+        .pipeline-line-bg { width: 100%; height: 2px; background: rgba(255,255,255,0.04); border-radius: 1px; position: relative; }
+        .pipeline-line-fill {
+            height: 100%; border-radius: 1px;
+            background: linear-gradient(90deg, var(--purple), var(--cyan));
+            box-shadow: 0 0 10px var(--purple-glow);
+            transition: width 0.8s cubic-bezier(0.4,0,0.2,1);
+            position: relative;
+        }
+        .pipeline-line-fill::after { content:''; position:absolute; right:-3px; top:-4px; width:10px; height:10px; border-radius:50%; background:var(--cyan); box-shadow:0 0 12px var(--cyan-glow); }
+
+        .pipeline-info { display:flex; align-items:center; justify-content:space-between; margin-top:1.1rem; padding-top:0.9rem; border-top:1px solid var(--border-glass); }
+        .pipeline-info .pi-left { display:flex; align-items:center; gap:1rem; }
+        .pipeline-info .pi-left .pi-label { font-size:0.72rem; color:var(--text-muted); }
+        .pipeline-info .pi-left .pi-value { font-size:0.8rem; color:var(--text-primary); font-weight:600; }
+        .pipeline-info .pi-left .pi-value i { color:var(--cyan); margin-right:0.25rem; }
+        .pipeline-info .pip-btn { padding:0.4rem 0.9rem; border-radius:8px; font-size:0.72rem; font-weight:600; border:1px solid var(--border-glass); color:var(--text-secondary); transition:var(--transition); background:rgba(255,255,255,0.02); }
+        .pipeline-info .pip-btn:hover { border-color:var(--purple); color:var(--purple); background:rgba(124,92,252,0.06); }
+
+        .right-panel { display:flex; flex-direction:column; gap:1.2rem; }
+
+        .ai-assistant {
+            background: var(--bg-card);
+            backdrop-filter: blur(20px) saturate(1.2);
+            border: 1px solid var(--border-glass);
+            border-radius: var(--radius-lg);
+            padding: 1.15rem 1.3rem;
+            box-shadow: var(--shadow-card);
+            transition: var(--transition);
+        }
+        .ai-assistant:hover { border-color: var(--border-glass-hover); }
+        .ai-assistant .ai-header { display:flex; align-items:center; gap:0.75rem; margin-bottom:0.9rem; }
+        .ai-assistant .ai-avatar {
+            width: 40px; height: 40px; border-radius: 12px;
+            background: var(--grad-purple);
+            display:flex; align-items:center; justify-content:center;
+            font-size:1.1rem; color:#fff;
+            box-shadow:0 4px 16px var(--purple-glow);
+            position:relative; flex-shrink:0;
+        }
+        .ai-assistant .ai-avatar::after {
+            content:''; position:absolute; inset:-2px; border-radius:14px;
+            background:linear-gradient(135deg,var(--purple),var(--cyan),var(--pink));
+            z-index:-1; opacity:0.35; animation:border-rotate 3s linear infinite;
+        }
+        @keyframes border-rotate { 0%{transform:rotate(0deg)} 100%{transform:rotate(360deg)} }
+        .ai-assistant .ai-info h4 { font-size:0.85rem; font-weight:700; color:var(--text-primary); }
+        .ai-assistant .ai-info p { font-size:0.68rem; color:var(--text-muted); }
+        .ai-assistant .ai-suggestion { background:rgba(255,255,255,0.02); border:1px solid var(--border-glass); border-radius:10px; padding:0.7rem 0.9rem; margin-bottom:0.7rem; transition:var(--transition); cursor:pointer; }
+        .ai-assistant .ai-suggestion:hover { border-color:rgba(124,92,252,0.2); background:rgba(124,92,252,0.04); }
+        .ai-assistant .ai-suggestion .ai-sug-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:0.25rem; }
+        .ai-assistant .ai-suggestion .ai-sug-header span { font-size:0.75rem; font-weight:600; color:var(--text-primary); }
+        .ai-assistant .ai-suggestion .ai-sug-header .sug-badge { font-size:0.58rem; padding:2px 6px; border-radius:6px; background:rgba(6,182,212,0.08); color:var(--cyan); font-weight:600; }
+        .ai-assistant .ai-suggestion p { font-size:0.68rem; color:var(--text-muted); margin-bottom:0.35rem; }
+        .ai-assistant .ai-suggestion .sug-apply { font-size:0.68rem; font-weight:600; color:var(--purple); cursor:pointer; transition:var(--transition); display:inline-flex; align-items:center; gap:0.25rem; }
+        .ai-assistant .ai-suggestion .sug-apply:hover { color:var(--cyan); }
+
+        .activity-card {
+            background: var(--bg-card);
+            backdrop-filter: blur(20px) saturate(1.2);
+            border: 1px solid var(--border-glass);
+            border-radius: var(--radius-lg);
+            padding: 1.15rem 1.3rem;
+            box-shadow: var(--shadow-card);
+            transition: var(--transition);
+        }
+        .activity-card:hover { border-color: var(--border-glass-hover); }
+        .activity-card .ac-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:0.9rem; }
+        .activity-card .ac-header h3 { font-size:0.9rem; font-weight:700; color:var(--text-primary); display:flex; align-items:center; gap:0.4rem; }
+        .activity-card .ac-header h3 .live-dot { width:6px; height:6px; border-radius:50%; background:var(--green); box-shadow:0 0 8px var(--green-glow); animation:pulse-dot 1.5s infinite; }
+        .activity-card .ac-header .ac-count { font-size:0.62rem; color:var(--text-muted); background:rgba(255,255,255,0.02); padding:2px 8px; border-radius:8px; }
+        .activity-feed { display:flex; flex-direction:column; gap:0.4rem; }
+        .activity-item { display:flex; align-items:center; gap:0.65rem; padding:0.5rem 0.65rem; border-radius:8px; transition:var(--transition); cursor:default; }
+        .activity-item:hover { background:rgba(255,255,255,0.02); }
+        .activity-item .act-icon { width:28px; height:28px; border-radius:7px; display:flex; align-items:center; justify-content:center; font-size:0.7rem; flex-shrink:0; }
+        .activity-item .act-icon.green { background:rgba(34,197,94,0.08); color:var(--green); }
+        .activity-item .act-icon.blue { background:rgba(59,130,246,0.08); color:var(--blue); }
+        .activity-item .act-icon.purple { background:rgba(124,92,252,0.08); color:var(--purple); }
+        .activity-item .act-icon.cyan { background:rgba(6,182,212,0.08); color:var(--cyan); }
+        .activity-item .act-icon.orange { background:rgba(245,158,11,0.08); color:var(--orange); }
+        .activity-item .act-icon.pink { background:rgba(236,72,153,0.08); color:var(--pink); }
+        .activity-item .act-content { flex:1; min-width:0; }
+        .activity-item .act-content .act-title { font-size:0.75rem; font-weight:600; color:var(--text-primary); }
+        .activity-item .act-content .act-desc { font-size:0.68rem; color:var(--text-muted); margin-top:1px; }
+        .activity-item .act-time { font-size:0.62rem; color:var(--text-muted); white-space:nowrap; }
+
+        .templates-section { margin-bottom:1.2rem; }
+        .templates-section .ts-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:0.9rem; }
+        .templates-section .ts-header h3 { font-size:0.9rem; font-weight:700; color:var(--text-primary); }
+        .templates-section .ts-header a { font-size:0.72rem; color:var(--purple); font-weight:600; transition:var(--transition); cursor:pointer; }
+        .templates-section .ts-header a:hover { color:var(--cyan); }
+        .templates-grid { display:grid; grid-template-columns:repeat(5,1fr); gap:0.8rem; }
+        .template-card {
+            background: var(--bg-card);
+            backdrop-filter: blur(20px) saturate(1.2);
+            border: 1px solid var(--border-glass);
+            border-radius: var(--radius-md);
+            padding: 0.9rem 0.9rem 0.8rem;
+            box-shadow: var(--shadow-card);
+            transition: var(--transition);
+            cursor:pointer; position:relative; overflow:hidden;
+        }
+        .template-card::before { content:''; position:absolute; top:0; left:0; width:100%; height:2px; }
+        .template-card.purple::before { background:var(--purple); box-shadow:0 0 10px var(--purple-glow); }
+        .template-card.cyan::before { background:var(--cyan); box-shadow:0 0 10px var(--cyan-glow); }
+        .template-card.green::before { background:var(--green); box-shadow:0 0 10px var(--green-glow); }
+        .template-card.pink::before { background:var(--pink); box-shadow:0 0 10px var(--pink-glow); }
+        .template-card.orange::before { background:var(--orange); box-shadow:0 0 10px var(--orange-glow); }
+        .template-card:hover { transform:translateY(-3px); border-color:var(--border-glass-hover); }
+        .template-card .t-icon { width:32px; height:32px; border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:0.85rem; margin-bottom:0.5rem; }
+        .template-card.purple .t-icon { background:rgba(124,92,252,0.1); color:var(--purple); }
+        .template-card.cyan .t-icon { background:rgba(6,182,212,0.1); color:var(--cyan); }
+        .template-card.green .t-icon { background:rgba(34,197,94,0.1); color:var(--green); }
+        .template-card.pink .t-icon { background:rgba(236,72,153,0.1); color:var(--pink); }
+        .template-card.orange .t-icon { background:rgba(245,158,11,0.1); color:var(--orange); }
+        .template-card h4 { font-size:0.78rem; font-weight:700; color:var(--text-primary); margin-bottom:0.15rem; }
+        .template-card p { font-size:0.65rem; color:var(--text-muted); line-height:1.4; }
+
+        .table-card {
+            background: var(--bg-card);
+            backdrop-filter: blur(20px) saturate(1.2);
+            border: 1px solid var(--border-glass);
+            border-radius: var(--radius-lg);
+            padding: 1.15rem 1.4rem;
+            box-shadow: var(--shadow-card);
+            transition: var(--transition);
+        }
+        .table-card:hover { border-color: var(--border-glass-hover); }
+        .table-card .table-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:0.9rem; flex-wrap:wrap; gap:0.7rem; }
+        .table-card .table-header h3 { font-size:0.9rem; font-weight:700; }
+        .table-card .table-actions { display:flex; gap:0.35rem; align-items:center; }
+        .table-card .table-actions .tbl-btn {
+            padding: 0.35rem 0.75rem; border:1px solid var(--border-glass); border-radius:8px;
+            background:rgba(255,255,255,0.02); color:var(--text-secondary); font-size:0.75rem;
+            cursor:pointer; transition:var(--transition); display:flex; align-items:center; gap:0.25rem;
+        }
+        .table-card .table-actions .tbl-btn:hover { border-color:var(--purple); color:var(--purple); background:rgba(124,92,252,0.05); }
+        .table-card .table-wrap { overflow-x:auto; }
+        .table-card table { width:100%; border-collapse:collapse; min-width:700px; }
+        .table-card thead th {
+            text-align:left; font-size:0.62rem; font-weight:600; color:var(--text-muted);
+            text-transform:uppercase; letter-spacing:0.08em;
+            padding:0.6rem 0.4rem 0.6rem 0; border-bottom:1px solid var(--border-glass);
+            user-select:none;
+        }
+        .table-card tbody td { padding:0.55rem 0.4rem 0.55rem 0; border-bottom:1px solid rgba(255,255,255,0.02); font-size:0.78rem; vertical-align:middle; color:var(--text-secondary); }
+        .table-card tbody tr:last-child td { border-bottom:none; }
+        .table-card tbody tr:hover td { background:rgba(124,92,252,0.02); }
+        .table-card .video-cell { display:flex; align-items:center; gap:0.6rem; }
+        .table-card .video-thumb {
+            width: 34px; height:34px; border-radius:8px;
+            background:linear-gradient(135deg, rgba(124,92,252,0.08), rgba(59,130,246,0.08));
+            display:flex; align-items:center; justify-content:center; font-size:0.75rem;
+            color:var(--purple); flex-shrink:0; overflow:hidden; border:1px solid var(--border-glass);
+        }
+        .table-card .video-name { font-weight:600; color:var(--text-primary); font-size:0.8rem; }
+        .table-card .video-sub { font-size:0.65rem; color:var(--text-muted); margin-top:1px; }
+
+        .badge { display:inline-block; padding:2px 8px; border-radius:20px; font-size:0.65rem; font-weight:600; white-space:nowrap; }
+        .badge-progress { background:rgba(59,130,246,0.08); color:var(--blue); border:1px solid rgba(59,130,246,0.12); }
+        .badge-completed { background:rgba(34,197,94,0.08); color:var(--green); border:1px solid rgba(34,197,94,0.12); }
+        .badge-pending { background:rgba(245,158,11,0.08); color:var(--orange); border:1px solid rgba(245,158,11,0.12); }
+        .badge-failed { background:rgba(239,68,68,0.08); color:var(--red); border:1px solid rgba(239,68,68,0.12); }
+        .badge-qa { background:rgba(124,92,252,0.08); color:var(--purple); border:1px solid rgba(124,92,252,0.12); }
+
+        .tbl-progress { width:68px; height:3px; background:rgba(255,255,255,0.04); border-radius:2px; overflow:hidden; }
+        .tbl-progress .fill { height:100%; border-radius:2px; }
+
+        .actions-dot { cursor:pointer; color:var(--text-muted); font-size:0.9rem; letter-spacing:2px; background:none; border:none; padding:4px 5px; border-radius:6px; transition:var(--transition); }
+        .actions-dot:hover { background:rgba(255,255,255,0.02); color:var(--text-primary); }
+
+        .main-footer { text-align:center; color:var(--text-muted); font-size:0.68rem; padding:1.2rem 0 0.3rem; border-top:1px solid var(--border-glass); margin-top:1.2rem; }
+
+        .view { display:none; }
+        .view.active { display:block; animation:fadeUp 0.35s ease; }
+        @keyframes fadeUp { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+
+        .progress-bar { height:3px; background:rgba(255,255,255,0.04); border-radius:2px; overflow:hidden; }
+        .progress-bar .fill { height:100%; width:0%; background:linear-gradient(90deg, var(--purple), var(--cyan)); border-radius:2px; transition:width 0.3s; }
+
+        @media (max-width:1500px) { .stats-row{grid-template-columns:repeat(3,1fr)} .dash-grid{grid-template-columns:1fr} .templates-grid{grid-template-columns:repeat(3,1fr)} }
+        @media (max-width:1100px) { .stats-row{grid-template-columns:repeat(2,1fr)} .templates-grid{grid-template-columns:repeat(2,1fr)} }
+        @media (max-width:768px) {
+            .sidebar{width:64px}
+            .sidebar .sidebar-logo .logo-text, .sidebar .nav-item span:not(.icon), .sidebar .nav-label, .sidebar .nav-item .badge-count, .sidebar .nav-item .badge-dot, .sidebar-footer .footer-label, .sidebar-footer .engine-name, .sidebar-footer .engine-status{display:none}
+            .sidebar .nav-item{justify-content:center;padding:0.6rem;margin:2px 0.3rem;width:auto}
+            .sidebar .sidebar-logo{padding:0.8rem 0.4rem}
+            .sidebar .sidebar-logo .logo-row{justify-content:center}
+            .sidebar-footer .engine-item{justify-content:center}
+            .main{margin-left:64px;max-width:calc(100vw - 64px)}
+            .content{padding:1rem}
+            .topbar{padding:0.65rem 1rem}
+            .topbar-left .page-title{display:none}
+            .topbar-search{max-width:100%}
+            .stats-row{grid-template-columns:repeat(2,1fr)}
+            .templates-grid{grid-template-columns:1fr 1fr}
+        }
+        @media (max-width:480px) { .stats-row{grid-template-columns:1fr} .templates-grid{grid-template-columns:1fr} html{font-size:14px} }
+    </style>
+</head>
+<body>
+
+<div class="bg-grid"></div>
+<div class="bg-glow-1"></div>
+<div class="bg-glow-2"></div>
+<div class="bg-glow-3"></div>
+
+<aside class="sidebar">
+    <div class="sidebar-logo">
+        <div class="logo-row">
+            <div class="logo-icon"><i class="fas fa-robot"></i></div>
+            <div class="logo-text">
+                <h2>Nexus Studio</h2>
+                <p>AI Video Content Platform</p>
+            </div>
+        </div>
+    </div>
+    <nav class="sidebar-nav">
+        <div class="nav-label">Workspace</div>
+        <button class="nav-item active" data-view="view-dashboard" onclick="switchView('view-dashboard')">
+            <span class="icon"><i class="fas fa-th-large"></i></span>
+            <span>Dashboard</span>
+            <span class="badge-count">6</span>
+        </button>
+        <button class="nav-item" data-view="view-dashboard" onclick="switchView('view-dashboard')">
+            <span class="icon"><i class="fas fa-arrow-trend-up"></i></span>
+            <span>AI Pipeline</span>
+            <span class="badge-dot cyan"></span>
+        </button>
+        <button class="nav-item" data-view="view-dashboard" onclick="switchView('view-dashboard')">
+            <span class="icon"><i class="fas fa-closed-captioning"></i></span>
+            <span>Transcript Studio</span>
+        </button>
+        <button class="nav-item" data-view="view-dashboard" onclick="switchView('view-dashboard')">
+            <span class="icon"><i class="fas fa-language"></i></span>
+            <span>Translation Studio</span>
+        </button>
+        <button class="nav-item" data-view="view-dashboard" onclick="switchView('view-dashboard')">
+            <span class="icon"><i class="fas fa-wand-magic-sparkles"></i></span>
+            <span>Humanization Lab</span>
+            <span class="badge-dot purple"></span>
+        </button>
+        <button class="nav-item" data-view="view-dashboard" onclick="switchView('view-dashboard')">
+            <span class="icon"><i class="fas fa-timeline"></i></span>
+            <span>Timeline Editor</span>
+        </button>
+        <div class="nav-label">Management</div>
+        <button class="nav-item" data-view="view-dashboard" onclick="switchView('view-dashboard')">
+            <span class="icon"><i class="fas fa-file-export"></i></span>
+            <span>Exports</span>
+        </button>
+        <button class="nav-item" onclick="switchView('view-dashboard')">
+            <span class="icon"><i class="fas fa-chart-simple"></i></span>
+            <span>Analytics</span>
+            <span class="badge-dot green"></span>
+        </button>
+        <button class="nav-item" onclick="switchView('view-dashboard')">
+            <span class="icon"><i class="fas fa-gear"></i></span>
+            <span>Settings</span>
+        </button>
+    </nav>
+    <div class="sidebar-footer">
+        <div class="footer-label">AI Engine Status</div>
+        <div class="engine-item">
+            <div class="engine-dot"></div>
+            <span class="engine-name">Whisper</span>
+            <span class="engine-status">Online</span>
+        </div>
+        <div class="engine-item">
+            <div class="engine-dot"></div>
+            <span class="engine-name">Translation Engine</span>
+            <span class="engine-status">Online</span>
+        </div>
+        <div class="engine-item">
+            <div class="engine-dot"></div>
+            <span class="engine-name">Ollama Llama 3</span>
+            <span class="engine-status">Online</span>
+        </div>
+    </div>
+</aside>
+
+<main class="main">
+<div class="topbar">
+    <div class="topbar-left">
+        <span class="page-title"><i class="fas fa-th-large" style="margin-right:0.35rem;color:var(--purple);"></i> Dashboard</span>
+        <div class="topbar-search">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input type="text" placeholder="Search videos, transcripts, projects...">
+        </div>
+    </div>
+    <div class="topbar-right">
+        <button class="topbar-btn" title="Notifications"><i class="fas fa-bell"></i><span class="notif-dot"></span></button>
+        <button class="topbar-btn" title="Dark mode"><i class="fas fa-moon"></i></button>
+        <button class="topbar-cta"><i class="fas fa-plus"></i> Add New Video</button>
+    </div>
+</div>
+
+<div class="content">
+
+<div id="view-dashboard" class="view active">
+    <div class="stats-row">
+        <div class="stat-card purple">
+            <div class="stat-top">
+                <div class="stat-icon purple"><i class="fas fa-video"></i></div>
+                <span class="stat-trend up"><i class="fas fa-arrow-up"></i> 12.5%</span>
+            </div>
+            <div class="stat-number">128</div>
+            <div class="stat-label">Active Jobs</div>
+            <div class="stat-chart">
+                <svg viewBox="0 0 120 28" preserveAspectRatio="none">
+                    <path d="M0,14 Q15,4 30,12 T60,8 T90,16 T120,6" fill="none" stroke="#7C5CFC" stroke-width="1.5" opacity="0.5"/>
+                    <path d="M0,14 Q15,4 30,12 T60,8 T90,16 T120,6" fill="none" stroke="#7C5CFC" stroke-width="2.5" opacity="0.8"/>
+                    <path d="M0,14 Q15,4 30,12 T60,8 T90,16 T120,6 L120,28 L0,28 Z" fill="url(#grad-purple-stat)" opacity="0.08"/>
+                    <defs><linearGradient id="grad-purple-stat" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#7C5CFC"/><stop offset="100%" stop-color="#7C5CFC" stop-opacity="0"/></linearGradient></defs>
+                </svg>
+            </div>
+        </div>
+        <div class="stat-card cyan">
+            <div class="stat-top">
+                <div class="stat-icon cyan"><i class="fas fa-check-circle"></i></div>
+                <span class="stat-trend up"><i class="fas fa-arrow-up"></i> 8.2%</span>
+            </div>
+            <div class="stat-number">72</div>
+            <div class="stat-label">Completed Videos</div>
+            <div class="stat-chart">
+                <svg viewBox="0 0 120 28" preserveAspectRatio="none">
+                    <path d="M0,18 Q20,6 40,14 T80,4 T120,10" fill="none" stroke="#06B6D4" stroke-width="1.5" opacity="0.5"/>
+                    <path d="M0,18 Q20,6 40,14 T80,4 T120,10" fill="none" stroke="#06B6D4" stroke-width="2.5" opacity="0.8"/>
+                    <path d="M0,18 Q20,6 40,14 T80,4 T120,10 L120,28 L0,28 Z" fill="url(#grad-cyan-stat)" opacity="0.08"/>
+                    <defs><linearGradient id="grad-cyan-stat" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#06B6D4"/><stop offset="100%" stop-color="#06B6D4" stop-opacity="0"/></linearGradient></defs>
+                </svg>
+            </div>
+        </div>
+        <div class="stat-card green">
+            <div class="stat-top">
+                <div class="stat-icon green"><i class="fas fa-bolt"></i></div>
+                <span class="stat-trend up"><i class="fas fa-arrow-up"></i> 3.7%</span>
+            </div>
+            <div class="stat-number">94.2%</div>
+            <div class="stat-label">Success Rate</div>
+            <div class="stat-chart">
+                <svg viewBox="0 0 120 28" preserveAspectRatio="none">
+                    <path d="M0,22 Q30,10 60,18 T120,4" fill="none" stroke="#22C55E" stroke-width="1.5" opacity="0.5"/>
+                    <path d="M0,22 Q30,10 60,18 T120,4" fill="none" stroke="#22C55E" stroke-width="2.5" opacity="0.8"/>
+                    <path d="M0,22 Q30,10 60,18 T120,4 L120,28 L0,28 Z" fill="url(#grad-green-stat)" opacity="0.08"/>
+                    <defs><linearGradient id="grad-green-stat" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#22C55E"/><stop offset="100%" stop-color="#22C55E" stop-opacity="0"/></linearGradient></defs>
+                </svg>
+            </div>
+        </div>
+        <div class="stat-card blue">
+            <div class="stat-top">
+                <div class="stat-icon blue"><i class="fas fa-clock"></i></div>
+                <span class="stat-trend down"><i class="fas fa-arrow-down"></i> 2.1%</span>
+            </div>
+            <div class="stat-number">4.2m</div>
+            <div class="stat-label">Processing Time</div>
+            <div class="stat-chart">
+                <svg viewBox="0 0 120 28" preserveAspectRatio="none">
+                    <path d="M0,6 Q15,14 30,10 T60,16 T90,6 T120,12" fill="none" stroke="#3B82F6" stroke-width="1.5" opacity="0.5"/>
+                    <path d="M0,6 Q15,14 30,10 T60,16 T90,6 T120,12" fill="none" stroke="#3B82F6" stroke-width="2.5" opacity="0.8"/>
+                    <path d="M0,6 Q15,14 30,10 T60,16 T90,6 T120,12 L120,28 L0,28 Z" fill="url(#grad-blue-stat)" opacity="0.08"/>
+                    <defs><linearGradient id="grad-blue-stat" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#3B82F6"/><stop offset="100%" stop-color="#3B82F6" stop-opacity="0"/></linearGradient></defs>
+                </svg>
+            </div>
+        </div>
+        <div class="stat-card pink">
+            <div class="stat-top">
+                <div class="stat-icon pink"><i class="fas fa-globe"></i></div>
+                <span class="stat-trend up"><i class="fas fa-arrow-up"></i> 4 new</span>
+            </div>
+            <div class="stat-number">42</div>
+            <div class="stat-label">Supported Languages</div>
+            <div class="stat-chart">
+                <svg viewBox="0 0 120 28" preserveAspectRatio="none">
+                    <path d="M0,12 Q20,18 40,8 T80,14 T120,2" fill="none" stroke="#EC4899" stroke-width="1.5" opacity="0.5"/>
+                    <path d="M0,12 Q20,18 40,8 T80,14 T120,2" fill="none" stroke="#EC4899" stroke-width="2.5" opacity="0.8"/>
+                    <path d="M0,12 Q20,18 40,8 T80,14 T120,2 L120,28 L0,28 Z" fill="url(#grad-pink-stat)" opacity="0.08"/>
+                    <defs><linearGradient id="grad-pink-stat" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#EC4899"/><stop offset="100%" stop-color="#EC4899" stop-opacity="0"/></linearGradient></defs>
+                </svg>
+            </div>
+        </div>
+        <div class="stat-card orange">
+            <div class="stat-top">
+                <div class="stat-icon orange"><i class="fas fa-microchip"></i></div>
+                <span class="stat-trend up"><i class="fas fa-arrow-up"></i> 99.9%</span>
+            </div>
+            <div class="stat-number">100%</div>
+            <div class="stat-label">Uptime</div>
+            <div class="stat-chart">
+                <svg viewBox="0 0 120 28" preserveAspectRatio="none">
+                    <path d="M0,20 Q30,2 60,10 T120,6" fill="none" stroke="#F59E0B" stroke-width="1.5" opacity="0.5"/>
+                    <path d="M0,20 Q30,2 60,10 T120,6" fill="none" stroke="#F59E0B" stroke-width="2.5" opacity="0.8"/>
+                    <path d="M0,20 Q30,2 60,10 T120,6 L120,28 L0,28 Z" fill="url(#grad-orange-stat)" opacity="0.08"/>
+                    <defs><linearGradient id="grad-orange-stat" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#F59E0B"/><stop offset="100%" stop-color="#F59E0B" stop-opacity="0"/></linearGradient></defs>
+                </svg>
+            </div>
+        </div>
+    </div>
+
+    <div class="dash-grid">
+        <div class="pipeline-card">
+            <div class="pc-header">
+                <h3><i class="fas fa-arrow-trend-up" style="color:var(--purple);margin-right:0.35rem;"></i> AI Pipeline</h3>
+                <span class="pc-badge"><i class="fas fa-circle" style="font-size:0.4rem;margin-right:0.3rem;color:var(--green);"></i> Processing #02491</span>
+            </div>
+            <div style="position:relative;">
+                <div class="pipeline-nodes">
+                    <div class="pipeline-node completed">
+                        <div class="node-circle"><i class="fas fa-link"></i></div>
+                        <span class="node-label">Video URL</span>
+                    </div>
+                    <div class="pipeline-node completed">
+                        <div class="node-circle"><i class="fas fa-microphone"></i></div>
+                        <span class="node-label">Transcription</span>
+                    </div>
+                    <div class="pipeline-node active">
+                        <div class="node-circle"><i class="fas fa-language"></i></div>
+                        <span class="node-label">Translation</span>
+                    </div>
+                    <div class="pipeline-node pending">
+                        <div class="node-circle"><i class="fas fa-wand-magic-sparkles"></i></div>
+                        <span class="node-label">Humanization</span>
+                    </div>
+                    <div class="pipeline-node pending">
+                        <div class="node-circle"><i class="fas fa-file-export"></i></div>
+                        <span class="node-label">Export</span>
+                    </div>
+                </div>
+                <div class="pipeline-line-container">
+                    <div class="pipeline-line-bg">
+                        <div class="pipeline-line-fill" style="width:45%;"></div>
+                    </div>
+                </div>
+            </div>
+            <div class="progress-bar" style="margin-top:0.9rem;">
+                <div class="fill" style="width:45%;"></div>
+            </div>
+            <div class="pipeline-info">
+                <div class="pi-left">
+                    <div>
+                        <div class="pi-label">Currently Processing</div>
+                        <div class="pi-value"><i class="fas fa-spinner fa-spin"></i> How to Build AI Apps — Translation</div>
+                    </div>
+                    <div>
+                        <div class="pi-label">Est. Remaining</div>
+                        <div class="pi-value"><i class="fas fa-hourglass-half"></i> ~1m 24s</div>
+                    </div>
+                </div>
+                <button class="pip-btn"><i class="fas fa-terminal" style="margin-right:0.3rem;"></i> View Live Logs</button>
+            </div>
+        </div>
+
+        <div class="right-panel">
+            <div class="ai-assistant">
+                <div class="ai-header">
+                    <div class="ai-avatar"><i class="fas fa-sparkles"></i></div>
+                    <div class="ai-info">
+                        <h4>AI Assistant</h4>
+                        <p>Smart suggestions based on your content</p>
+                    </div>
+                </div>
+                <div class="ai-suggestion">
+                    <div class="ai-sug-header">
+                        <span><i class="fas fa-file-pen" style="color:var(--purple);margin-right:0.3rem;"></i> Recommended Template</span>
+                        <span class="sug-badge">Script</span>
+                    </div>
+                    <p>Your content matches an educational script pattern. Apply the "Tutorial Script" template for optimal structure.</p>
+                    <span class="sug-apply"><i class="fas fa-arrow-right"></i> Apply Template</span>
+                </div>
+                <div class="ai-suggestion">
+                    <div class="ai-sug-header">
+                        <span><i class="fas fa-language" style="color:var(--cyan);margin-right:0.3rem;"></i> Language Suggestion</span>
+                        <span class="sug-badge">AI</span>
+                    </div>
+                    <p>High engagement detected for Spanish & French audiences. Consider auto-translating your current project.</p>
+                    <span class="sug-apply"><i class="fas fa-arrow-right"></i> Add Languages</span>
+                </div>
+                <div class="ai-suggestion" style="margin-bottom:0;">
+                    <div class="ai-sug-header">
+                        <span><i class="fas fa-wand-magic-sparkles" style="color:var(--pink);margin-right:0.3rem;"></i> Humanization Tip</span>
+                        <span class="sug-badge">Quality</span>
+                    </div>
+                    <p>AI-generated scripts convert 40% better after humanization. Run the Humanization Lab on your draft.</p>
+                    <span class="sug-apply"><i class="fas fa-arrow-right"></i> Humanize Now</span>
+                </div>
+            </div>
+
+            <div class="activity-card">
+                <div class="ac-header">
+                    <h3><span class="live-dot"></span> Live Activity</h3>
+                    <span class="ac-count">12 recent</span>
+                </div>
+                <div class="activity-feed">
+                    <div class="activity-item">
+                        <div class="act-icon green"><i class="fas fa-check"></i></div>
+                        <div class="act-content">
+                            <div class="act-title">Transcription completed</div>
+                            <div class="act-desc">Product Demo Video — English</div>
+                        </div>
+                        <span class="act-time">2m ago</span>
+                    </div>
+                    <div class="activity-item">
+                        <div class="act-icon cyan"><i class="fas fa-sync"></i></div>
+                        <div class="act-content">
+                            <div class="act-title">Translation started</div>
+                            <div class="act-desc">Tutorial Series → 4 languages</div>
+                        </div>
+                        <span class="act-time">5m ago</span>
+                    </div>
+                    <div class="activity-item">
+                        <div class="act-icon green"><i class="fas fa-check"></i></div>
+                        <div class="act-content">
+                            <div class="act-title">Export ready</div>
+                            <div class="act-desc">SEO Optimized Script — Final</div>
+                        </div>
+                        <span class="act-time">8m ago</span>
+                    </div>
+                    <div class="activity-item">
+                        <div class="act-icon purple"><i class="fas fa-wand-magic-sparkles"></i></div>
+                        <div class="act-content">
+                            <div class="act-title">Humanization completed</div>
+                            <div class="act-desc">Corporate Explainer — Natural Tone</div>
+                        </div>
+                        <span class="act-time">12m ago</span>
+                    </div>
+                    <div class="activity-item">
+                        <div class="act-icon blue"><i class="fas fa-cloud-arrow-up"></i></div>
+                        <div class="act-content">
+                            <div class="act-title">Video uploaded</div>
+                            <div class="act-desc">How to Build AI Apps — 4K</div>
+                        </div>
+                        <span class="act-time">15m ago</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="table-card">
+        <div class="table-header">
+            <h3><i class="fas fa-video" style="color:var(--purple);margin-right:0.35rem;"></i> Recent Videos</h3>
+            <div class="table-actions">
+                <button class="tbl-btn"><i class="fas fa-filter"></i> Filter</button>
+                <button class="tbl-btn"><i class="fas fa-download"></i> Export</button>
+                <button class="tbl-btn"><i class="fas fa-arrows-rotate"></i> Refresh</button>
+            </div>
+        </div>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Video</th>
+                        <th>Language</th>
+                        <th>Status</th>
+                        <th>Progress</th>
+                        <th>Duration</th>
+                        <th>Created</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>
+                            <div class="video-cell">
+                                <div class="video-thumb"><i class="fas fa-play"></i></div>
+                                <div>
+                                    <div class="video-name">How to Build AI Apps</div>
+                                    <div class="video-sub">Tutorial Series</div>
+                                </div>
+                            </div>
+                        </td>
+                        <td><span class="badge badge-completed">EN</span> <span class="badge badge-progress">ES, FR</span></td>
+                        <td><span class="badge badge-progress">In Progress</span></td>
+                        <td>
+                            <div class="tbl-progress"><div class="fill" style="width:65%;background:linear-gradient(90deg,var(--blue),var(--cyan));"></div></div>
+                        </td>
+                        <td>12:34</td>
+                        <td>2 hrs ago</td>
+                        <td><button class="actions-dot">•••</button></td>
+                    </tr>
+                    <tr>
+                        <td>
+                            <div class="video-cell">
+                                <div class="video-thumb"><i class="fas fa-play"></i></div>
+                                <div>
+                                    <div class="video-name">Product Demo 2026</div>
+                                    <div class="video-sub">Marketing</div>
+                                </div>
+                            </div>
+                        </td>
+                        <td><span class="badge badge-completed">EN</span></td>
+                        <td><span class="badge badge-completed">Completed</span></td>
+                        <td>
+                            <div class="tbl-progress"><div class="fill" style="width:100%;background:var(--green);"></div></div>
+                        </td>
+                        <td>08:22</td>
+                        <td>4 hrs ago</td>
+                        <td><button class="actions-dot">•••</button></td>
+                    </tr>
+                    <tr>
+                        <td>
+                            <div class="video-cell">
+                                <div class="video-thumb"><i class="fas fa-play"></i></div>
+                                <div>
+                                    <div class="video-name">Corporate Onboarding</div>
+                                    <div class="video-sub">Enterprise</div>
+                                </div>
+                            </div>
+                        </td>
+                        <td><span class="badge badge-completed">EN</span> <span class="badge badge-completed">DE</span></td>
+                        <td><span class="badge badge-qa">QA Review</span></td>
+                        <td>
+                            <div class="tbl-progress"><div class="fill" style="width:90%;background:linear-gradient(90deg,var(--purple),var(--pink));"></div></div>
+                        </td>
+                        <td>22:15</td>
+                        <td>6 hrs ago</td>
+                        <td><button class="actions-dot">•••</button></td>
+                    </tr>
+                    <tr>
+                        <td>
+                            <div class="video-cell">
+                                <div class="video-thumb"><i class="fas fa-play"></i></div>
+                                <div>
+                                    <div class="video-name">YouTube Shorts Compilation</div>
+                                    <div class="video-sub">Social Media</div>
+                                </div>
+                            </div>
+                        </td>
+                        <td><span class="badge badge-completed">EN</span> <span class="badge badge-completed">JA</span></td>
+                        <td><span class="badge badge-completed">Completed</span></td>
+                        <td>
+                            <div class="tbl-progress"><div class="fill" style="width:100%;background:var(--green);"></div></div>
+                        </td>
+                        <td>03:45</td>
+                        <td>1 day ago</td>
+                        <td><button class="actions-dot">•••</button></td>
+                    </tr>
+                    <tr>
+                        <td>
+                            <div class="video-cell">
+                                <div class="video-thumb"><i class="fas fa-play"></i></div>
+                                <div>
+                                    <div class="video-name">AI News Weekly #42</div>
+                                    <div class="video-sub">News</div>
+                                </div>
+                            </div>
+                        </td>
+                        <td><span class="badge badge-completed">EN</span> <span class="badge badge-pending">FR</span></td>
+                        <td><span class="badge badge-pending">Pending</span></td>
+                        <td>
+                            <div class="tbl-progress"><div class="fill" style="width:10%;background:var(--orange);"></div></div>
+                        </td>
+                        <td>18:30</td>
+                        <td>2 days ago</td>
+                        <td><button class="actions-dot">•••</button></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="templates-section" style="margin-top:1.2rem;">
+        <div class="ts-header">
+            <h3><i class="fas fa-palette" style="color:var(--purple);margin-right:0.35rem;"></i> Humanization Templates</h3>
+            <a><i class="fas fa-arrow-right"></i> View All</a>
+        </div>
+        <div class="templates-grid">
+            <div class="template-card purple">
+                <div class="t-icon"><i class="fas fa-fire"></i></div>
+                <h4>Viral YouTube</h4>
+                <p>High-energy, trend-optimized scripting for maximum engagement and retention.</p>
+            </div>
+            <div class="template-card cyan">
+                <div class="t-icon"><i class="fas fa-film"></i></div>
+                <h4>Cinematic</h4>
+                <p>Story-driven narrative with dramatic pacing and emotional depth.</p>
+            </div>
+            <div class="template-card green">
+                <div class="t-icon"><i class="fas fa-building"></i></div>
+                <h4>Corporate</h4>
+                <p>Professional, authoritative tone for enterprise and B2B content.</p>
+            </div>
+            <div class="template-card pink">
+                <div class="t-icon"><i class="fas fa-child"></i></div>
+                <h4>Kids Friendly</h4>
+                <p>Simple, playful, and engaging language suitable for younger audiences.</p>
+            </div>
+            <div class="template-card orange">
+                <div class="t-icon"><i class="fas fa-earth-asia"></i></div>
+                <h4>Local Tone</h4>
+                <p>Culturally adapted, native-sounding content for regional audiences.</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="main-footer">
+        Nexus Studio v2.0 — AI Video Content Platform &bull; All systems operational
+    </div>
+</div>
+</div>
+</main>
+
+<script>
+function switchView(viewId) {
+    document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+    document.getElementById(viewId).classList.add('active');
+    document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+    document.querySelector(`.nav-item[data-view="${viewId}"]`)?.classList.add('active');
+}
+</script>
+</body>
+</html>

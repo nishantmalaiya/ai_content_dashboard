@@ -1,0 +1,28 @@
+{
+    "title": "Getting Started with Python Programming",
+    "description": "A comprehensive beginner's guide to Python programming. Learn variables, loops, functions, and more in this hands-on tutorial.",
+    "tags": ["python", "programming", "beginner", "coding", "tutorial"],
+    "category": "Education",
+    "language": "en",
+    "duration": "15:30",
+    "target_audience": "Beginner programmers",
+    "cta": "Don't forget to subscribe for more tutorials!",
+    "sections": [
+        {
+            "heading": "Introduction",
+            "body": "Python is one of the most popular programming languages in the world.",
+            "notes": "Keep energy high"
+        },
+        {
+            "heading": "Setting Up",
+            "body": "First, download Python from python.org and install it on your system.",
+            "notes": "Show download page"
+        },
+        {
+            "heading": "Your First Program",
+            "body": "Open your editor and type: print('Hello, World!')",
+            "notes": "Live coding"
+        }
+    ],
+    "closing_statement": "Happy coding! See you in the next video."
+}

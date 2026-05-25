@@ -1,0 +1,1696 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VideoContentStudio — Dashboard</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <style>
+        *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+        :root {
+            --purple: #6C5CE7;
+            --purple-light: #a29bfe;
+            --purple-glow: rgba(108,92,231,0.25);
+            --dark: #0F172A;
+            --dark-2: #1a2332;
+            --dark-3: #1e293b;
+            --bg: #F8FAFC;
+            --card: #ffffff;
+            --glass: rgba(255,255,255,0.7);
+            --glass-border: rgba(255,255,255,0.2);
+            --green: #22C55E;
+            --blue: #3B82F6;
+            --orange: #F59E0B;
+            --red: #EF4444;
+            --teal: #14B8A6;
+            --text: #111827;
+            --muted: #6B7280;
+            --muted-light: #9ca3af;
+            --border: #e5e7eb;
+            --border-light: #f1f5f9;
+            --shadow-sm: 0 1px 3px rgba(0,0,0,0.04);
+            --shadow: 0 10px 30px rgba(0,0,0,0.06);
+            --shadow-lg: 0 20px 60px rgba(0,0,0,0.08);
+            --shadow-glow: 0 4px 20px rgba(108,92,231,0.2);
+            --radius: 20px;
+            --radius-sm: 12px;
+            --radius-xs: 8px;
+            --sidebar-w: 270px;
+            --font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        }
+        html { font-size: 15px; }
+        body {
+            font-family: var(--font);
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            display: flex;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+        a { text-decoration: none; color: inherit; }
+        button { font-family: inherit; cursor: pointer; }
+        ::-webkit-scrollbar { width: 5px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+
+        /* ===== SIDEBAR ===== */
+        .sidebar {
+            position: fixed; top: 0; left: 0;
+            width: var(--sidebar-w); height: 100vh;
+            background: linear-gradient(180deg, #0F172A 0%, #0a0f1a 100%);
+            color: #fff; z-index: 100; overflow-y: auto;
+            display: flex; flex-direction: column;
+            border-right: 1px solid rgba(255,255,255,0.04);
+        }
+        .sidebar-logo {
+            padding: 1.6rem 1.5rem 1.2rem;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+        }
+        .sidebar-logo .logo-row {
+            display: flex; align-items: center; gap: 0.75rem;
+        }
+        .sidebar-logo .logo-icon {
+            width: 40px; height: 40px; border-radius: 12px;
+            background: linear-gradient(135deg, var(--purple), #8b7cf7);
+            display: flex; align-items: center; justify-content: center;
+            font-size: 1.1rem; font-weight: 800; color: #fff;
+            box-shadow: 0 4px 15px rgba(108,92,231,0.35);
+        }
+        .sidebar-logo .logo-text h2 { font-size: 1.05rem; font-weight: 700; color: #fff; letter-spacing: -0.02em; }
+        .sidebar-logo .logo-text p { font-size: 0.72rem; color: #64748b; margin-top: 2px; letter-spacing: 0.02em; }
+
+        .sidebar-nav { padding: 0.75rem 0; flex: 1; }
+        .sidebar-nav .nav-label {
+            padding: 1rem 1.5rem 0.4rem;
+            font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.1em;
+            color: #475569; font-weight: 700;
+        }
+        .sidebar-nav .nav-item {
+            display: flex; align-items: center; gap: 0.75rem;
+            padding: 0.65rem 1.5rem; margin: 1px 0.75rem; border-radius: 10px;
+            color: #94a3b8; font-size: 0.85rem; font-weight: 500;
+            cursor: pointer; transition: all 0.2s; border: none; background: none;
+            width: calc(100% - 1.5rem); text-align: left; position: relative;
+        }
+        .sidebar-nav .nav-item:hover { color: #e2e8f0; background: rgba(255,255,255,0.06); }
+        .sidebar-nav .nav-item.active {
+            color: #fff; background: rgba(108,92,231,0.15);
+            box-shadow: inset 3px 0 0 var(--purple);
+        }
+        .sidebar-nav .nav-item .icon { font-size: 1rem; width: 22px; text-align: center; opacity: 0.8; }
+        .sidebar-nav .nav-item.active .icon { opacity: 1; color: var(--purple-light); }
+        .sidebar-nav .nav-item .badge-count {
+            margin-left: auto; background: rgba(255,255,255,0.08); padding: 1px 8px;
+            border-radius: 10px; font-size: 0.7rem; font-weight: 600; color: #94a3b8;
+        }
+        .sidebar-nav .nav-item.active .badge-count { background: rgba(108,92,231,0.3); color: var(--purple-light); }
+        .sidebar-nav .nav-item .badge-dot {
+            margin-left: auto; width: 8px; height: 8px; border-radius: 50%;
+        }
+        .sidebar-nav .nav-item .badge-dot.green { background: var(--green); }
+        .sidebar-nav .nav-item .badge-dot.blue { background: var(--blue); }
+        .sidebar-nav .nav-item .badge-dot.orange { background: var(--orange); }
+        .sidebar-nav .nav-item .badge-dot.red { background: var(--red); }
+
+        .sidebar-filters {
+            padding: 0 1rem 1rem;
+            border-top: 1px solid rgba(255,255,255,0.05);
+            margin-top: auto;
+        }
+        .sidebar-filters .filter-label {
+            font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.1em;
+            color: #475569; font-weight: 700; padding: 0.8rem 0.5rem 0.5rem;
+        }
+        .sidebar-filters select, .sidebar-filters input {
+            width: 100%; padding: 0.5rem 0.75rem; margin-bottom: 0.4rem;
+            border: 1px solid rgba(255,255,255,0.08); border-radius: 8px;
+            background: rgba(255,255,255,0.04); color: #cbd5e1; font-size: 0.8rem;
+            font-family: inherit; outline: none; appearance: none; cursor: pointer;
+        }
+        .sidebar-filters select:focus { border-color: var(--purple); }
+        .sidebar-filters select option { background: #0F172A; color: #e2e8f0; }
+        .sidebar-filters .clear-filters {
+            padding: 0.45rem; border: 1px solid rgba(255,255,255,0.08); border-radius: 8px;
+            background: none; color: #64748b; font-size: 0.78rem; cursor: pointer; width: 100%; transition: all 0.2s;
+        }
+        .sidebar-filters .clear-filters:hover { color: #e2e8f0; border-color: rgba(255,255,255,0.15); background: rgba(255,255,255,0.04); }
+
+        /* ===== MAIN ===== */
+        .main {
+            margin-left: var(--sidebar-w);
+            flex: 1; min-height: 100vh;
+            padding: 1.75rem 2rem 2rem;
+            max-width: calc(100vw - var(--sidebar-w));
+        }
+
+        /* Header */
+        .main-header {
+            display: flex; align-items: center; justify-content: space-between;
+            margin-bottom: 1.75rem; flex-wrap: wrap; gap: 1rem;
+        }
+        .main-header h1 {
+            font-size: 1.55rem; font-weight: 800; color: var(--text);
+            letter-spacing: -0.03em; line-height: 1.2;
+        }
+        .main-header h1 span { color: var(--purple); }
+        .main-header .subtitle {
+            font-size: 0.85rem; color: var(--muted); margin-top: 0.25rem;
+        }
+        .main-header .header-right { display: flex; align-items: center; gap: 0.75rem; }
+        .main-header .date-picker {
+            padding: 0.5rem 1rem 0.5rem 2.2rem;
+            border: 1px solid var(--border); border-radius: 10px;
+            background: var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%236B7280' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='18' rx='2' ry='2'/%3E%3Cline x1='16' y1='2' x2='16' y2='6'/%3E%3Cline x1='8' y1='2' x2='8' y2='6'/%3E%3Cline x1='3' y1='10' x2='21' y2='10'/%3E%3C/svg%3E") 10px 50% no-repeat;
+            color: var(--text); font-size: 0.82rem; font-family: inherit; cursor: pointer;
+            box-shadow: var(--shadow-sm);
+        }
+        .main-header .btn-add {
+            padding: 0.55rem 1.4rem; border: none; border-radius: 10px;
+            background: linear-gradient(135deg, var(--purple), #8b7cf7); color: #fff;
+            font-weight: 600; font-size: 0.85rem; cursor: pointer;
+            box-shadow: 0 4px 15px rgba(108,92,231,0.3); transition: all 0.25s;
+            display: flex; align-items: center; gap: 0.4rem; white-space: nowrap;
+        }
+        .main-header .btn-add:hover { transform: translateY(-2px); box-shadow: 0 8px 30px rgba(108,92,231,0.4); }
+
+        /* ===== VIEWS ===== */
+        .view { display: none; }
+        .view.active { display: block; animation: fadeIn 0.3s ease; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* ===== STATS CARDS ===== */
+        .stats-row {
+            display: grid; grid-template-columns: repeat(5, 1fr); gap: 1rem; margin-bottom: 1.5rem;
+        }
+        .stat-card {
+            background: var(--card); border-radius: var(--radius); padding: 1.25rem 1.25rem;
+            box-shadow: var(--shadow); border: 1px solid var(--border); transition: all 0.25s;
+            position: relative; overflow: hidden;
+        }
+        .stat-card::before {
+            content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+            border-radius: var(--radius) var(--radius) 0 0;
+        }
+        .stat-card.purple::before { background: var(--purple); }
+        .stat-card.green::before { background: var(--green); }
+        .stat-card.blue::before { background: var(--blue); }
+        .stat-card.orange::before { background: var(--orange); }
+        .stat-card.red::before { background: var(--red); }
+        .stat-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-lg); }
+        .stat-card .stat-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.7rem; }
+        .stat-card .stat-icon {
+            width: 44px; height: 44px; border-radius: 12px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 1.1rem;
+        }
+        .stat-card .stat-icon.purple { background: linear-gradient(135deg, #EDE9FE, #ddd6fe); color: var(--purple); }
+        .stat-card .stat-icon.green { background: linear-gradient(135deg, #DCFCE7, #bbf7d0); color: var(--green); }
+        .stat-card .stat-icon.blue { background: linear-gradient(135deg, #DBEAFE, #bfdbfe); color: var(--blue); }
+        .stat-card .stat-icon.orange { background: linear-gradient(135deg, #FEF3C7, #fde68a); color: var(--orange); }
+        .stat-card .stat-icon.red { background: linear-gradient(135deg, #FEE2E2, #fecaca); color: var(--red); }
+        .stat-card .stat-trend {
+            font-size: 0.72rem; font-weight: 600; padding: 2px 9px; border-radius: 20px;
+            display: flex; align-items: center; gap: 3px;
+        }
+        .stat-card .stat-trend.up { background: #DCFCE7; color: var(--green); }
+        .stat-card .stat-trend.down { background: #FEE2E2; color: var(--red); }
+        .stat-card .stat-number { font-size: 1.7rem; font-weight: 800; color: var(--text); letter-spacing: -0.03em; }
+        .stat-card .stat-label { font-size: 0.78rem; color: var(--muted); margin-top: 0.1rem; font-weight: 500; }
+
+        /* ===== ANALYTICS SECTION ===== */
+        .analytics-row {
+            display: grid; grid-template-columns: 1.1fr 1.6fr 1.1fr; gap: 1rem; margin-bottom: 1.5rem;
+        }
+        .analytics-card {
+            background: var(--card); border-radius: var(--radius); padding: 1.25rem 1.5rem;
+            box-shadow: var(--shadow); border: 1px solid var(--border); transition: all 0.2s;
+        }
+        .analytics-card:hover { box-shadow: var(--shadow-lg); }
+        .analytics-card .card-title {
+            font-size: 0.9rem; font-weight: 700; color: var(--text); margin-bottom: 1rem;
+            display: flex; align-items: center; justify-content: space-between;
+        }
+
+        /* Donut */
+        .donut-container { display: flex; flex-direction: column; align-items: center; padding: 0.5rem 0; }
+        .donut {
+            width: 150px; height: 150px; border-radius: 50%;
+            background: conic-gradient(var(--purple) 0deg 200deg, var(--blue) 200deg 290deg, var(--orange) 290deg 335deg, var(--red) 335deg 360deg);
+            display: flex; align-items: center; justify-content: center; position: relative;
+            box-shadow: 0 0 30px rgba(108,92,231,0.08);
+        }
+        .donut-inner {
+            width: 102px; height: 102px; border-radius: 50%; background: var(--card);
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+        }
+        .donut-inner .pct { font-size: 1.6rem; font-weight: 800; color: var(--text); letter-spacing: -0.02em; }
+        .donut-inner .pct-label { font-size: 0.68rem; color: var(--muted); margin-top: -1px; }
+        .donut-legend {
+            display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem 1.2rem;
+            margin-top: 1rem; width: 100%;
+        }
+        .donut-legend .legend-item {
+            display: flex; align-items: center; gap: 0.4rem;
+            font-size: 0.75rem; color: var(--muted);
+        }
+        .donut-legend .legend-item .val { margin-left: auto; font-weight: 600; color: var(--text); }
+        .donut-legend .legend-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+
+        /* Line Chart */
+        .chart-container { position: relative; }
+        .chart-container .chart-select {
+            position: absolute; top: -0.3rem; right: 0;
+            padding: 0.25rem 0.6rem; border: 1px solid var(--border); border-radius: 6px;
+            font-size: 0.72rem; font-family: inherit;
+            background: var(--bg); color: var(--text); cursor: pointer; outline: none;
+        }
+        .line-chart-svg { width: 100%; height: 130px; margin-top: 0.25rem; }
+        .chart-dates { display: flex; justify-content: space-between; font-size: 0.62rem; color: var(--muted-light); margin-top: 0.35rem; }
+
+        /* Status Breakdown */
+        .status-bars { display: flex; flex-direction: column; gap: 0.9rem; padding: 0.25rem 0; }
+        .status-bar-item .sbi-label { display: flex; justify-content: space-between; font-size: 0.78rem; margin-bottom: 0.35rem; }
+        .status-bar-item .sbi-label span:first-child { color: var(--text); font-weight: 500; }
+        .status-bar-item .sbi-label span:last-child { color: var(--muted); font-weight: 700; font-size: 0.82rem; }
+        .status-bar-item .sbi-track { height: 8px; background: #f1f5f9; border-radius: 4px; overflow: hidden; }
+        .status-bar-item .sbi-fill { height: 100%; border-radius: 4px; transition: width 0.8s cubic-bezier(0.4, 0, 0.2, 1); position: relative; }
+        .status-bar-item .sbi-fill::after {
+            content: ''; position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
+            animation: shimmer 2s infinite;
+        }
+        @keyframes shimmer { 0% { transform: translateX(-100%); } 100% { transform: translateX(100%); } }
+
+        /* ===== TABLE ===== */
+        .table-card {
+            background: var(--card); border-radius: var(--radius); padding: 1.25rem 1.5rem;
+            box-shadow: var(--shadow); border: 1px solid var(--border);
+        }
+        .table-card .table-header {
+            display: flex; align-items: center; justify-content: space-between;
+            margin-bottom: 1rem; flex-wrap: wrap; gap: 0.75rem;
+        }
+        .table-card .table-header h3 { font-size: 1rem; font-weight: 700; }
+        .table-card .table-actions { display: flex; gap: 0.4rem; align-items: center; }
+        .table-card .table-actions .search-wrap {
+            position: relative;
+        }
+        .table-card .table-actions .search-wrap input {
+            padding: 0.45rem 0.85rem 0.45rem 2rem;
+            border: 1px solid var(--border); border-radius: 8px;
+            font-size: 0.8rem; font-family: inherit; width: 200px;
+            background: var(--bg); color: var(--text); outline: none;
+        }
+        .table-card .table-actions .search-wrap input:focus { border-color: var(--purple); box-shadow: 0 0 0 3px rgba(108,92,231,0.08); }
+        .table-card .table-actions .search-wrap svg {
+            position: absolute; left: 8px; top: 50%; transform: translateY(-50%);
+            width: 14px; height: 14px; color: var(--muted-light); pointer-events: none;
+        }
+        .table-card .table-actions .tbl-btn {
+            padding: 0.45rem 0.85rem; border: 1px solid var(--border); border-radius: 8px;
+            background: var(--card); color: var(--text); font-size: 0.8rem;
+            cursor: pointer; transition: all 0.2s; font-family: inherit;
+            display: flex; align-items: center; gap: 0.35rem;
+        }
+        .table-card .table-actions .tbl-btn:hover { border-color: var(--purple); color: var(--purple); background: rgba(108,92,231,0.03); }
+        .table-card .table-wrap { overflow-x: auto; }
+        .table-card table { width: 100%; border-collapse: collapse; min-width: 800px; }
+        .table-card th {
+            text-align: left; font-size: 0.7rem; font-weight: 600; color: var(--muted-light);
+            text-transform: uppercase; letter-spacing: 0.06em; padding: 0.7rem 0.5rem 0.7rem 0;
+            border-bottom: 1px solid var(--border); user-select: none;
+        }
+        .table-card th:first-child { padding-left: 0; }
+        .table-card td {
+            padding: 0.7rem 0.5rem 0.7rem 0; border-bottom: 1px solid var(--border-light);
+            font-size: 0.83rem; vertical-align: middle;
+        }
+        .table-card tr:last-child td { border-bottom: none; }
+        .table-card tr:hover td { background: rgba(108,92,231,0.02); }
+        .table-card .video-cell { display: flex; align-items: center; gap: 0.65rem; }
+        .table-card .video-thumb {
+            width: 38px; height: 38px; border-radius: 10px; background: linear-gradient(135deg, #f1f5f9, #e2e8f0);
+            display: flex; align-items: center; justify-content: center; font-size: 0.85rem; color: var(--muted);
+            flex-shrink: 0; overflow: hidden;
+        }
+        .table-card .video-thumb img { width: 100%; height: 100%; object-fit: cover; }
+        .table-card .video-name { font-weight: 600; color: var(--text); font-size: 0.85rem; }
+        .table-card .video-sub { font-size: 0.7rem; color: var(--muted-light); margin-top: 1px; }
+
+        /* Badges */
+        .badge {
+            display: inline-block; padding: 2px 10px; border-radius: 20px;
+            font-size: 0.72rem; font-weight: 600; white-space: nowrap;
+        }
+        .badge-progress { background: #DBEAFE; color: var(--blue); }
+        .badge-completed { background: #DCFCE7; color: var(--green); }
+        .badge-pending { background: #FEF3C7; color: var(--orange); }
+        .badge-failed { background: #FEE2E2; color: var(--red); }
+        .badge-qa { background: #EDE9FE; color: var(--purple); }
+
+        /* Priority */
+        .priority { font-size: 0.72rem; font-weight: 600; padding: 2px 8px; border-radius: 4px; }
+        .priority-high { background: #FEE2E2; color: var(--red); }
+        .priority-medium { background: #FEF3C7; color: var(--orange); }
+        .priority-low { background: #DBEAFE; color: var(--blue); }
+
+        /* Progress bar in table */
+        .tbl-progress { width: 80px; height: 6px; background: #f1f5f9; border-radius: 3px; overflow: hidden; }
+        .tbl-progress .fill { height: 100%; border-radius: 3px; }
+
+        /* Avatar */
+        .avatar {
+            width: 28px; height: 28px; border-radius: 50%;
+            background: linear-gradient(135deg, #EDE9FE, #ddd6fe);
+            color: var(--purple);
+            display: flex; align-items: center; justify-content: center;
+            font-size: 0.65rem; font-weight: 700; flex-shrink: 0;
+        }
+        .actions-dot {
+            cursor: pointer; color: var(--muted-light); font-size: 1.1rem;
+            letter-spacing: 2px; background: none; border: none;
+            padding: 4px 6px; border-radius: 6px; transition: background 0.15s;
+        }
+        .actions-dot:hover { background: var(--border-light); color: var(--text); }
+
+        /* ===== PROCESSING VIEWS ===== */
+        .processing-view { max-width: 1000px; margin: 0 auto; }
+        .processing-view .pv-card {
+            background: var(--card); border-radius: var(--radius); padding: 1.5rem;
+            box-shadow: var(--shadow); border: 1px solid var(--border); margin-bottom: 1rem;
+        }
+        .processing-view .pv-card h2 { font-size: 1rem; font-weight: 700; color: var(--text); margin-bottom: 1rem; }
+        .processing-view textarea, .processing-view input[type="text"] {
+            width: 100%; padding: 0.75rem 1rem; font-size: 0.88rem;
+            border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg);
+            color: var(--text); font-family: inherit; outline: none; transition: border 0.2s;
+        }
+        .processing-view textarea { min-height: 140px; resize: vertical; }
+        .processing-view textarea:focus, .processing-view input:focus { border-color: var(--purple); box-shadow: 0 0 0 3px rgba(108,92,231,0.06); }
+        .processing-view .pv-row { display: flex; gap: 1rem; flex-wrap: wrap; align-items: end; }
+        .processing-view .pv-field { flex: 1; min-width: 180px; }
+        .processing-view .pv-field label { display: block; font-size: 0.78rem; color: var(--muted); margin-bottom: 0.35rem; font-weight: 500; }
+        .processing-view select {
+            width: 100%; padding: 0.55rem 0.85rem; font-size: 0.85rem;
+            border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg);
+            color: var(--text); cursor: pointer; font-family: inherit; outline: none; transition: border 0.2s;
+        }
+        .processing-view select:focus { border-color: var(--purple); box-shadow: 0 0 0 3px rgba(108,92,231,0.06); }
+        .processing-view .pv-btn {
+            padding: 0.55rem 1.5rem; border: none; border-radius: 10px;
+            font-weight: 600; font-size: 0.85rem; cursor: pointer; transition: all 0.2s; font-family: inherit;
+        }
+        .processing-view .pv-btn-primary { background: linear-gradient(135deg, var(--purple), #8b7cf7); color: #fff; box-shadow: 0 4px 15px rgba(108,92,231,0.25); }
+        .processing-view .pv-btn-primary:hover { transform: translateY(-2px); box-shadow: 0 6px 25px rgba(108,92,231,0.35); }
+        .processing-view .pv-btn-primary:disabled { opacity: 0.5; cursor: not-allowed; transform: none; box-shadow: none; }
+        .processing-view .pv-btn-secondary {
+            background: var(--bg); color: var(--text); border: 1px solid var(--border);
+        }
+        .processing-view .pv-btn-secondary:hover { border-color: var(--purple); color: var(--purple); }
+        .processing-view .pv-btn-ghost {
+            background: transparent; border: 1px solid var(--border); color: var(--muted); padding: 0.4rem 1rem;
+            border-radius: 8px; cursor: pointer; font-size: 0.8rem; transition: all 0.2s;
+        }
+        .processing-view .pv-btn-ghost:hover { border-color: #94a3b8; color: var(--text); }
+        .processing-view .pv-actions { display: flex; gap: 0.75rem; align-items: center; margin-top: 1rem; flex-wrap: wrap; }
+        .processing-view .lang-grid {
+            display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+            gap: 0.35rem; max-height: 220px; overflow-y: auto;
+            padding: 0.5rem; border: 1px solid var(--border); border-radius: var(--radius-sm);
+            background: var(--bg);
+        }
+        .processing-view .lang-grid label {
+            display: flex; align-items: center; gap: 0.35rem;
+            font-size: 0.8rem; cursor: pointer; padding: 0.15rem 0.3rem;
+            border-radius: 4px; transition: background 0.15s;
+        }
+        .processing-view .lang-grid label:hover { background: #f1f5f9; }
+        .processing-view .lang-grid input { accent-color: var(--purple); }
+        .processing-view .select-all-bar { display: flex; gap: 0.5rem; margin-bottom: 0.4rem; font-size: 0.8rem; }
+        .processing-view .select-all-bar a { color: var(--purple); cursor: pointer; font-weight: 500; }
+        .processing-view .select-all-bar a:hover { text-decoration: underline; }
+
+        /* Drop zone */
+        .drop-zone {
+            border: 2px dashed var(--border); border-radius: var(--radius-sm); padding: 2.5rem 2rem;
+            text-align: center; cursor: pointer; transition: all 0.3s;
+        }
+        .drop-zone:hover, .drop-zone.dragover { border-color: var(--purple); background: rgba(108,92,231,0.03); }
+        .drop-zone.dragover { background: rgba(108,92,231,0.06); border-color: var(--purple); }
+        .drop-zone .drop-icon { font-size: 2.5rem; margin-bottom: 0.3rem; line-height: 1; }
+        .drop-zone p { color: var(--muted); font-size: 0.88rem; }
+        .drop-zone .small { font-size: 0.76rem; color: var(--muted-light); margin-top: 0.25rem; }
+        .drop-zone input[type="file"] { display: none; }
+
+        /* Video info */
+        .video-info { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 0.6rem; margin: 0.8rem 0; }
+        .video-info .info-item { background: var(--bg); padding: 0.5rem 0.8rem; border-radius: 8px; border: 1px solid var(--border); }
+        .video-info .info-item .label { font-size: 0.7rem; color: var(--muted); }
+        .video-info .info-item .value { font-size: 0.88rem; color: var(--text); font-weight: 600; }
+
+        /* Pattern tabs */
+        .pattern-tabs { display: flex; gap: 0; margin-bottom: 0.8rem; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+        .pattern-tab {
+            padding: 0.4rem 1rem; cursor: pointer; border-radius: 8px 8px 0 0;
+            font-weight: 600; font-size: 0.8rem; color: var(--muted); transition: all 0.2s;
+            border: none; background: none; font-family: inherit;
+        }
+        .pattern-tab:hover { color: var(--text); background: var(--bg); }
+        .pattern-tab.active { color: var(--purple); border-bottom: 2px solid var(--purple); margin-bottom: -1px; }
+
+        /* Progress bar */
+        .progress-bar { height: 4px; background: #f1f5f9; border-radius: 2px; margin-top: 0.8rem; overflow: hidden; display: none; }
+        .progress-bar.active { display: block; }
+        .progress-bar .fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--purple), var(--purple-light)); border-radius: 2px; transition: width 0.3s; }
+
+        /* Messages */
+        .msg-error { background: #FEE2E2; color: var(--red); padding: 0.6rem 1rem; border-radius: 8px; margin-top: 0.8rem; font-size: 0.83rem; }
+        .msg-success { background: #DCFCE7; color: var(--green); padding: 0.6rem 1rem; border-radius: 8px; margin-top: 0.8rem; font-size: 0.83rem; }
+
+        /* Results */
+        .results { display: grid; gap: 0.8rem; }
+        .result-card { background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.8rem 1rem; }
+        .result-card .lang-badge {
+            display: inline-block; background: linear-gradient(135deg, var(--purple), #8b7cf7); color: #fff;
+            padding: 0.15rem 0.55rem; border-radius: 4px; font-size: 0.72rem; font-weight: 600; margin-bottom: 0.4rem;
+        }
+        .result-card .translated-text { white-space: pre-wrap; line-height: 1.5; font-size: 0.85rem; color: var(--text); }
+
+        .spinner { display: none; }
+        .spinner-icon {
+            display: inline-block; width: 16px; height: 16px;
+            border: 2px solid rgba(255,255,255,0.3); border-top-color: #fff;
+            border-radius: 50%; animation: spin 0.8s linear infinite; vertical-align: middle; margin-right: 4px;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .stats-text { color: var(--muted); font-size: 0.8rem; margin-top: 0.4rem; }
+
+        .processing-view .pv-card details summary { cursor: pointer; color: var(--purple); font-weight: 600; font-size: 0.85rem; }
+        .processing-view .pv-card details summary:focus { outline: none; }
+
+        /* ===== FOOTER ===== */
+        .main-footer {
+            text-align: center; color: var(--muted-light); font-size: 0.75rem;
+            padding: 1.5rem 0 0.5rem; border-top: 1px solid var(--border); margin-top: 1.5rem;
+        }
+
+        /* ===== RESPONSIVE ===== */
+        @media (max-width: 1300px) {
+            .stats-row { grid-template-columns: repeat(3, 1fr); }
+            .analytics-row { grid-template-columns: 1fr 1fr; }
+        }
+        @media (max-width: 1000px) {
+            .analytics-row { grid-template-columns: 1fr; }
+        }
+        @media (max-width: 768px) {
+            .sidebar { width: 64px; }
+            .sidebar .sidebar-logo .logo-text,
+            .sidebar .nav-item span:not(.icon),
+            .sidebar .nav-label,
+            .sidebar .nav-item .badge-count,
+            .sidebar .nav-item .badge-dot,
+            .sidebar-filters { display: none; }
+            .sidebar .nav-item { justify-content: center; padding: 0.7rem; margin: 2px 0.5rem; width: auto; }
+            .sidebar .sidebar-logo { padding: 1rem 0.5rem; }
+            .sidebar .sidebar-logo .logo-row { justify-content: center; }
+            .sidebar .sidebar-logo .logo-icon { width: 36px; height: 36px; font-size: 1rem; }
+            .main { margin-left: 64px; padding: 1rem; max-width: calc(100vw - 64px); }
+            .stats-row { grid-template-columns: repeat(2, 1fr); }
+            .main-header { flex-direction: column; align-items: flex-start; }
+            .main-header .header-right { width: 100%; }
+            .main-header .date-picker { flex: 1; }
+        }
+        @media (max-width: 480px) {
+            .stats-row { grid-template-columns: 1fr; }
+            html { font-size: 14px; }
+        }
+    </style>
+</head>
+<body>
+
+<!-- ===== SIDEBAR ===== -->
+<aside class="sidebar">
+    <div class="sidebar-logo">
+        <div class="logo-row">
+            <div class="logo-icon"><i class="fas fa-video"></i></div>
+            <div class="logo-text">
+                <h2>VideoContent</h2>
+                <p>Dashboard</p>
+            </div>
+        </div>
+    </div>
+    <nav class="sidebar-nav">
+        <div class="nav-label">Main Menu</div>
+        <button class="nav-item active" data-view="view-overview" onclick="switchView('view-overview')">
+            <span class="icon"><i class="fas fa-th-large"></i></span>
+            <span>Overview</span>
+            <span class="badge-count">12</span>
+        </button>
+        <button class="nav-item" data-view="view-text" onclick="switchView('view-text')">
+            <span class="icon"><i class="fas fa-pen"></i></span>
+            <span>Text Input</span>
+        </button>
+        <button class="nav-item" data-view="view-video" onclick="switchView('view-video')">
+            <span class="icon"><i class="fas fa-upload"></i></span>
+            <span>Video Upload</span>
+        </button>
+        <button class="nav-item" data-view="view-url" onclick="switchView('view-url')">
+            <span class="icon"><i class="fas fa-link"></i></span>
+            <span>URL Input</span>
+        </button>
+
+        <div class="nav-label" style="margin-top:0.5rem;">Video Status</div>
+        <button class="nav-item" onclick="switchView('view-overview')">
+            <span class="icon"><i class="fas fa-spinner"></i></span>
+            <span>In Progress</span>
+            <span class="badge-dot blue"></span>
+        </button>
+        <button class="nav-item" onclick="switchView('view-overview')">
+            <span class="icon"><i class="fas fa-check-circle"></i></span>
+            <span>Completed</span>
+            <span class="badge-dot green"></span>
+        </button>
+        <button class="nav-item" onclick="switchView('view-overview')">
+            <span class="icon"><i class="fas fa-times-circle"></i></span>
+            <span>Failed</span>
+            <span class="badge-dot red"></span>
+        </button>
+        <button class="nav-item" onclick="switchView('view-overview')">
+            <span class="icon"><i class="fas fa-trash"></i></span>
+            <span>Trash</span>
+        </button>
+    </nav>
+    <div class="sidebar-filters">
+        <div class="filter-label">Filters</div>
+        <select><option>Date Range</option><option>Today</option><option>This Week</option><option>This Month</option></select>
+        <select><option>Assignee</option><option>All</option><option>You</option></select>
+        <select><option>Priority</option><option>High</option><option>Medium</option><option>Low</option></select>
+        <select><option>Status</option><option>All</option><option>Completed</option><option>In Progress</option></select>
+        <button class="clear-filters">Clear Filters</button>
+    </div>
+</aside>
+
+<!-- ===== MAIN ===== -->
+<main class="main">
+
+<!-- ============ OVERVIEW VIEW ============ -->
+<div id="view-overview" class="view active">
+    <div class="main-header">
+        <div>
+            <h1>Video Conversion <span>Progress Dashboard</span></h1>
+            <p class="subtitle">Track and manage your video conversion workflow</p>
+        </div>
+        <div class="header-right">
+            <input type="text" class="date-picker" value="May 1 - May 14, 2026" readonly placeholder="Select dates">
+            <button class="btn-add" onclick="switchView('view-video')"><i class="fas fa-plus"></i> Add New Video</button>
+        </div>
+    </div>
+
+    <!-- Stats -->
+    <div class="stats-row">
+        <div class="stat-card purple">
+            <div class="stat-top">
+                <div class="stat-icon purple"><i class="fas fa-video"></i></div>
+                <span class="stat-trend up"><i class="fas fa-arrow-up"></i> 12%</span>
+            </div>
+            <div class="stat-number">128</div>
+            <div class="stat-label">Total Videos</div>
+        </div>
+        <div class="stat-card green">
+            <div class="stat-top">
+                <div class="stat-icon green"><i class="fas fa-check"></i></div>
+                <span class="stat-trend up"><i class="fas fa-arrow-up"></i> 8%</span>
+            </div>
+            <div class="stat-number">72</div>
+            <div class="stat-label">Completed</div>
+        </div>
+        <div class="stat-card blue">
+            <div class="stat-top">
+                <div class="stat-icon blue"><i class="fas fa-sync-alt"></i></div>
+                <span class="stat-trend up"><i class="fas fa-arrow-up"></i> 5%</span>
+            </div>
+            <div class="stat-number">34</div>
+            <div class="stat-label">In Progress</div>
+        </div>
+        <div class="stat-card orange">
+            <div class="stat-top">
+                <div class="stat-icon orange"><i class="fas fa-clock"></i></div>
+                <span class="stat-trend down"><i class="fas fa-arrow-down"></i> 3%</span>
+            </div>
+            <div class="stat-number">16</div>
+            <div class="stat-label">Pending</div>
+        </div>
+        <div class="stat-card red">
+            <div class="stat-top">
+                <div class="stat-icon red"><i class="fas fa-exclamation-triangle"></i></div>
+                <span class="stat-trend up"><i class="fas fa-arrow-up"></i> 2%</span>
+            </div>
+            <div class="stat-number">6</div>
+            <div class="stat-label">Failed</div>
+        </div>
+    </div>
+
+    <!-- Analytics -->
+    <div class="analytics-row">
+        <div class="analytics-card">
+            <div class="card-title">Conversion Progress</div>
+            <div class="donut-container">
+                <div class="donut">
+                    <div class="donut-inner">
+                        <div class="pct">56%</div>
+                        <div class="pct-label">Overall Progress</div>
+                    </div>
+                </div>
+                <div class="donut-legend">
+                    <div class="legend-item"><span class="legend-dot" style="background:var(--purple)"></span> Completed <span class="val">56%</span></div>
+                    <div class="legend-item"><span class="legend-dot" style="background:var(--blue)"></span> In Progress <span class="val">25%</span></div>
+                    <div class="legend-item"><span class="legend-dot" style="background:var(--orange)"></span> Pending <span class="val">13%</span></div>
+                    <div class="legend-item"><span class="legend-dot" style="background:var(--red)"></span> Failed <span class="val">6%</span></div>
+                </div>
+            </div>
+        </div>
+        <div class="analytics-card">
+            <div class="card-title">
+                Progress Over Time
+                <select class="chart-select"><option>Daily</option><option>Weekly</option><option>Monthly</option></select>
+            </div>
+            <div class="chart-container">
+                <svg class="line-chart-svg" viewBox="0 0 300 130" preserveAspectRatio="none">
+                    <defs>
+                        <linearGradient id="lineFill" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stop-color="#6C5CE7" stop-opacity="0.25"/>
+                            <stop offset="100%" stop-color="#6C5CE7" stop-opacity="0"/>
+                        </linearGradient>
+                    </defs>
+                    <path d="M0,100 Q20,95 40,80 Q60,65 80,70 Q100,75 120,55 Q140,35 160,45 Q180,55 200,30 Q220,5 240,20 Q260,35 280,25 Q290,20 300,25 L300,130 L0,130 Z" fill="url(#lineFill)"/>
+                    <path d="M0,100 Q20,95 40,80 Q60,65 80,70 Q100,75 120,55 Q140,35 160,45 Q180,55 200,30 Q220,5 240,20 Q260,35 280,25 Q290,20 300,25" fill="none" stroke="#6C5CE7" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+                    <circle cx="200" cy="30" r="4" fill="#6C5CE7" stroke="#fff" stroke-width="2"/>
+                </svg>
+                <div class="chart-dates">
+                    <span>May 1</span><span>May 3</span><span>May 5</span><span>May 7</span><span>May 9</span><span>May 11</span><span>May 14</span>
+                </div>
+            </div>
+        </div>
+        <div class="analytics-card">
+            <div class="card-title">Status Breakdown</div>
+            <div class="status-bars">
+                <div class="status-bar-item">
+                    <div class="sbi-label"><span>Completed</span><span>56%</span></div>
+                    <div class="sbi-track"><div class="sbi-fill" style="width:56%;background:var(--green)"></div></div>
+                </div>
+                <div class="status-bar-item">
+                    <div class="sbi-label"><span>In Progress</span><span>25%</span></div>
+                    <div class="sbi-track"><div class="sbi-fill" style="width:25%;background:var(--blue)"></div></div>
+                </div>
+                <div class="status-bar-item">
+                    <div class="sbi-label"><span>Pending</span><span>13%</span></div>
+                    <div class="sbi-track"><div class="sbi-fill" style="width:13%;background:var(--orange)"></div></div>
+                </div>
+                <div class="status-bar-item">
+                    <div class="sbi-label"><span>Failed</span><span>6%</span></div>
+                    <div class="sbi-track"><div class="sbi-fill" style="width:6%;background:var(--red)"></div></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Table -->
+    <div class="table-card">
+        <div class="table-header">
+            <h3>Video Conversion List</h3>
+            <div class="table-actions">
+                <div class="search-wrap">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                    <input type="text" placeholder="Search videos...">
+                </div>
+                <button class="tbl-btn"><i class="fas fa-filter"></i> Filter</button>
+                <button class="tbl-btn"><i class="fas fa-download"></i> Export</button>
+            </div>
+        </div>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Video Name</th>
+                        <th>Source</th>
+                        <th>Duration</th>
+                        <th>Format</th>
+                        <th>Priority</th>
+                        <th>Assignee</th>
+                        <th>Status</th>
+                        <th>Progress</th>
+                        <th>Due Date</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody id="dashboard-table-body">
+                    <tr>
+                        <td><div class="video-cell"><div class="video-thumb"><i class="fas fa-video"></i></div><div><div class="video-name">No videos yet</div><div class="video-sub">Process a video to see it here</div></div></div></td>
+                        <td>—</td>
+                        <td>—</td>
+                        <td>—</td>
+                        <td>—</td>
+                        <td>—</td>
+                        <td>—</td>
+                        <td>—</td>
+                        <td>—</td>
+                        <td></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- ============ TEXT INPUT VIEW ============ -->
+<div id="view-text" class="view processing-view">
+    <div class="pv-card">
+        <h2>Source Text</h2>
+        <form method="POST" id="text-form">
+            <textarea name="source_text" id="source_text" placeholder="Enter text to translate...">{{ source_text or '' }}</textarea>
+            <div class="pv-row" style="margin-top: 1rem;">
+                <div class="pv-field">
+                    <label for="source_lang">Source Language</label>
+                    <select name="source_lang" id="source_lang">
+                        <option value="auto" {% if source_lang == 'auto' %}selected{% endif %}>Auto Detect</option>
+                        {% for code, name in languages.items() %}
+                        <option value="{{ code }}" {% if source_lang == code %}selected{% endif %}>{{ name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+            <div style="margin-top: 1rem;">
+                <label style="display:block; font-size:0.8rem; color:var(--muted); margin-bottom:0.35rem; font-weight:500;">Target Languages</label>
+                <div class="select-all-bar">
+                    <a onclick="selectAll('text-form', true)">Select All</a>
+                    <span style="color:var(--border)">|</span>
+                    <a onclick="selectAll('text-form', false)">Clear All</a>
+                </div>
+                <div class="lang-grid">
+                    {% for code, name in languages.items() %}
+                    <label><input type="checkbox" name="target_langs" value="{{ code }}">{{ name }}</label>
+                    {% endfor %}
+                </div>
+            </div>
+            <div class="pv-actions">
+                <button type="submit" class="pv-btn pv-btn-primary" id="text-btn">
+                    <span class="btn-text"><i class="fas fa-language"></i> Translate</span>
+                    <span class="spinner"><span class="spinner-icon"></span> Translating...</span>
+                </button>
+                <button type="button" class="pv-btn-ghost" onclick="clearTextForm()">Clear</button>
+            </div>
+        </form>
+    </div>
+    {% if error %}
+    <div class="msg-error">{{ error }}</div>
+    {% endif %}
+    {% if results %}
+    <div class="pv-card">
+        <h2>Translation Results</h2>
+        <div class="results">
+            {% for r in results %}
+            <div class="result-card">
+                <div class="lang-badge">{{ r.name }}</div>
+                <div class="translated-text">{{ r.text }}</div>
+            </div>
+            {% endfor %}
+        </div>
+        <div class="stats-text">{{ results|length }} language(s)</div>
+    </div>
+    {% endif %}
+</div>
+
+<!-- ============ VIDEO UPLOAD VIEW ============ -->
+<div id="view-video" class="view processing-view">
+    <div class="pv-card">
+        <h2>Upload Video</h2>
+        <div class="drop-zone" id="drop-zone" onclick="document.getElementById('video-input').click()">
+            <div class="drop-icon"><i class="fas fa-film"></i></div>
+            <p>Drop a video file here or click to browse</p>
+            <p class="small">Supports MP4, AVI, MOV, MKV, WEBM, FLV, WMV, M4V</p>
+            <input type="file" id="video-input" accept=".mp4,.avi,.mov,.mkv,.webm,.flv,.wmv,.m4v">
+        </div>
+        <div class="progress-bar" id="progress-bar"><div class="fill" id="progress-fill"></div></div>
+        <div id="video-status" style="margin-top:0.5rem;"></div>
+    </div>
+    <div id="video-meta-card" class="pv-card" style="display:none;">
+        <h2>Video Metadata</h2>
+        <div class="video-info" id="video-info"></div>
+        <div id="audio-extract-section" style="display:none; margin-top:0.5rem;">
+            <button class="pv-btn pv-btn-secondary" onclick="extractAudio()">
+                <span class="btn-text"><i class="fas fa-music"></i> Extract Audio (MP3)</span>
+                <span class="spinner"><span class="spinner-icon"></span> Extracting...</span>
+            </button>
+            <div id="audio-result" style="margin-top:0.5rem;"></div>
+        </div>
+    </div>
+    <div id="transcription-card" class="pv-card" style="display:none;">
+        <h2>Transcription</h2>
+        <textarea id="video-transcription" readonly style="min-height:100px; color:var(--muted);"></textarea>
+    </div>
+    <div id="video-text-card" class="pv-card" style="display:none;">
+        <h2>Script Patterns</h2>
+        <div class="pattern-tabs">
+            <button class="pattern-tab active" data-pattern="descriptive" onclick="switchPattern('descriptive')">Descriptive</button>
+            <button class="pattern-tab" data-pattern="content_writer" onclick="switchPattern('content_writer')">Content Writer</button>
+            <button class="pattern-tab" data-pattern="educational" onclick="switchPattern('educational')">Educational</button>
+            <button class="pattern-tab" data-pattern="documentary" onclick="switchPattern('documentary')">Documentary</button>
+            <button class="pattern-tab" data-pattern="storytelling" onclick="switchPattern('storytelling')">Storytelling</button>
+            <button class="pattern-tab" data-pattern="news" onclick="switchPattern('news')">News</button>
+        </div>
+        <textarea id="video-generated-text" style="min-height:180px;"></textarea>
+        <div style="margin-top: 1rem;">
+            <label style="display:block; font-size:0.8rem; color:var(--muted); margin-bottom:0.35rem; font-weight:500;">Target Languages</label>
+            <div class="select-all-bar">
+                <a onclick="selectAll('video-form', true)">Select All</a>
+                <span style="color:var(--border)">|</span>
+                <a onclick="selectAll('video-form', false)">Clear All</a>
+            </div>
+            <div class="lang-grid" id="video-lang-grid">
+                {% for code, name in languages.items() %}
+                <label><input type="checkbox" name="video_target_langs" value="{{ code }}">{{ name }}</label>
+                {% endfor %}
+            </div>
+        </div>
+        <div class="pv-actions">
+            <button class="pv-btn pv-btn-primary" id="video-translate-btn" onclick="translateVideoText()">
+                <span class="btn-text"><i class="fas fa-language"></i> Translate Content</span>
+                <span class="spinner"><span class="spinner-icon"></span> Translating...</span>
+            </button>
+            <button class="pv-btn pv-btn-secondary" id="humanize-btn" onclick="humanizeContent()">
+                <span class="btn-text"><i class="fas fa-robot"></i> Humanize with AI</span>
+                <span class="spinner"><span class="spinner-icon"></span> Thinking...</span>
+            </button>
+        </div>
+    </div>
+    <div id="video-results" style="display:none;">
+        <div class="pv-card">
+            <h2>Translation Results</h2>
+            <div class="results" id="video-results-container"></div>
+            <div class="stats-text" id="video-results-stats"></div>
+        </div>
+    </div>
+</div>
+
+<!-- ============ URL INPUT VIEW ============ -->
+<div id="view-url" class="view processing-view">
+    <div class="pv-card">
+        <h2>Google Sheet (Batch Process)</h2>
+        <p style="color:var(--muted); font-size:0.85rem; margin-bottom:0.8rem;">Enter a Google Sheet URL to process all videos from it.</p>
+        <div class="pv-row">
+            <div class="pv-field" style="flex:3;">
+                <label for="sheet-url">Google Sheet URL</label>
+                <input type="text" id="sheet-url" placeholder="https://docs.google.com/spreadsheets/d/.../edit" value="https://docs.google.com/spreadsheets/d/1-Jc2U-xuAAe3PjhsHXryhjSU3uDaZ06JJ4r-4dNJjD8/edit?gid=0#gid=0">
+            </div>
+            <div class="pv-field" style="flex:1;">
+                <label>&nbsp;</label>
+                <button class="pv-btn pv-btn-primary" id="sheet-process-btn" onclick="processSheet()">
+                    <span class="btn-text"><i class="fas fa-table"></i> Process Sheet</span>
+                    <span class="spinner"><span class="spinner-icon"></span> Processing...</span>
+                </button>
+            </div>
+        </div>
+        <div id="sheet-status" style="margin-top:0.5rem;"></div>
+        <div class="progress-bar" id="sheet-progress-bar"><div class="fill" id="sheet-progress-fill"></div></div>
+    </div>
+    <div class="pv-card">
+        <details>
+            <summary>Or enter a single Google Drive URL</summary>
+            <div style="margin-top:1rem;">
+                <div class="pv-row">
+                    <div class="pv-field" style="flex:3;">
+                        <input type="text" id="video-url" placeholder="https://drive.google.com/file/d/.../view">
+                    </div>
+                    <div class="pv-field" style="flex:1;">
+                        <button class="pv-btn pv-btn-secondary" id="url-process-btn" onclick="processUrl()">
+                            <span class="btn-text"><i class="fas fa-download"></i> Process URL</span>
+                            <span class="spinner"><span class="spinner-icon"></span> Downloading...</span>
+                        </button>
+                    </div>
+                </div>
+                <div id="url-status" style="margin-top:0.5rem;"></div>
+                <div class="progress-bar" id="url-progress-bar"><div class="fill" id="url-progress-fill"></div></div>
+            </div>
+        </details>
+    </div>
+    <div id="sheet-meta-card" class="pv-card" style="display:none;">
+        <h2>Sheet Results</h2>
+        <div style="display:flex; gap:0.5rem; margin-bottom:0.8rem; flex-wrap:wrap;">
+            <button class="pv-btn pv-btn-secondary" onclick="prevSheetVideo()" id="sheet-prev-btn"><i class="fas fa-chevron-left"></i> Previous</button>
+            <button class="pv-btn pv-btn-secondary" onclick="nextSheetVideo()" id="sheet-next-btn">Next <i class="fas fa-chevron-right"></i></button>
+        </div>
+        <div class="video-info" id="sheet-video-info"></div>
+    </div>
+    <div id="sheet-transcription-card" class="pv-card" style="display:none;">
+        <h2>Transcription</h2>
+        <textarea id="sheet-transcription" readonly style="min-height:100px; color:var(--muted);"></textarea>
+    </div>
+    <div id="sheet-text-card" class="pv-card" style="display:none;">
+        <h2>Script Patterns</h2>
+        <div class="pattern-tabs">
+            <button class="pattern-tab active" data-pattern="descriptive" onclick="switchSheetPattern('descriptive')">Descriptive</button>
+            <button class="pattern-tab" data-pattern="content_writer" onclick="switchSheetPattern('content_writer')">Content Writer</button>
+            <button class="pattern-tab" data-pattern="educational" onclick="switchSheetPattern('educational')">Educational</button>
+            <button class="pattern-tab" data-pattern="documentary" onclick="switchSheetPattern('documentary')">Documentary</button>
+            <button class="pattern-tab" data-pattern="storytelling" onclick="switchSheetPattern('storytelling')">Storytelling</button>
+            <button class="pattern-tab" data-pattern="news" onclick="switchSheetPattern('news')">News</button>
+        </div>
+        <textarea id="sheet-generated-text" style="min-height:180px;"></textarea>
+        <div style="margin-top: 1rem;">
+            <label style="display:block; font-size:0.8rem; color:var(--muted); margin-bottom:0.35rem; font-weight:500;">Target Languages</label>
+            <div class="select-all-bar">
+                <a onclick="selectAll('sheet-form', true)">Select All</a>
+                <span style="color:var(--border)">|</span>
+                <a onclick="selectAll('sheet-form', false)">Clear All</a>
+            </div>
+            <div class="lang-grid" id="sheet-lang-grid">
+                {% for code, name in languages.items() %}
+                <label><input type="checkbox" name="sheet_target_langs" value="{{ code }}">{{ name }}</label>
+                {% endfor %}
+            </div>
+        </div>
+        <div class="pv-actions">
+            <button class="pv-btn pv-btn-primary" id="sheet-translate-btn" onclick="translateSheetText()">
+                <span class="btn-text"><i class="fas fa-language"></i> Translate Content</span>
+                <span class="spinner"><span class="spinner-icon"></span> Translating...</span>
+            </button>
+            <button class="pv-btn pv-btn-secondary" id="sheet-humanize-btn" onclick="humanizeSheetContent()">
+                <span class="btn-text"><i class="fas fa-robot"></i> Humanize with AI</span>
+                <span class="spinner"><span class="spinner-icon"></span> Thinking...</span>
+            </button>
+        </div>
+    </div>
+    <div id="sheet-results" style="display:none;"></div>
+    <div id="url-meta-card" class="pv-card" style="display:none;">
+        <h2>Video Metadata</h2>
+        <div class="video-info" id="url-video-info"></div>
+    </div>
+    <div id="url-transcription-card" class="pv-card" style="display:none;">
+        <h2>Transcription</h2>
+        <textarea id="url-transcription" readonly style="min-height:100px; color:var(--muted);"></textarea>
+    </div>
+    <div id="url-text-card" class="pv-card" style="display:none;">
+        <h2>Script Patterns</h2>
+        <div class="pattern-tabs">
+            <button class="pattern-tab active" data-pattern="descriptive" onclick="switchUrlPattern('descriptive')">Descriptive</button>
+            <button class="pattern-tab" data-pattern="content_writer" onclick="switchUrlPattern('content_writer')">Content Writer</button>
+            <button class="pattern-tab" data-pattern="educational" onclick="switchUrlPattern('educational')">Educational</button>
+            <button class="pattern-tab" data-pattern="documentary" onclick="switchUrlPattern('documentary')">Documentary</button>
+            <button class="pattern-tab" data-pattern="storytelling" onclick="switchUrlPattern('storytelling')">Storytelling</button>
+            <button class="pattern-tab" data-pattern="news" onclick="switchUrlPattern('news')">News</button>
+        </div>
+        <textarea id="url-generated-text" style="min-height:180px;"></textarea>
+        <div style="margin-top: 1rem;">
+            <label style="display:block; font-size:0.8rem; color:var(--muted); margin-bottom:0.35rem; font-weight:500;">Target Languages</label>
+            <div class="select-all-bar">
+                <a onclick="selectAll('url-form', true)">Select All</a>
+                <span style="color:var(--border)">|</span>
+                <a onclick="selectAll('url-form', false)">Clear All</a>
+            </div>
+            <div class="lang-grid" id="url-lang-grid">
+                {% for code, name in languages.items() %}
+                <label><input type="checkbox" name="url_target_langs" value="{{ code }}">{{ name }}</label>
+                {% endfor %}
+            </div>
+        </div>
+        <div class="pv-actions">
+            <button class="pv-btn pv-btn-primary" id="url-translate-btn" onclick="translateUrlText()">
+                <span class="btn-text"><i class="fas fa-language"></i> Translate Content</span>
+                <span class="spinner"><span class="spinner-icon"></span> Translating...</span>
+            </button>
+            <button class="pv-btn pv-btn-secondary" id="url-humanize-btn" onclick="humanizeUrlContent()">
+                <span class="btn-text"><i class="fas fa-robot"></i> Humanize with AI</span>
+                <span class="spinner"><span class="spinner-icon"></span> Thinking...</span>
+            </button>
+        </div>
+    </div>
+</div>
+
+<footer class="main-footer">
+    VideoContentStudio &mdash; Powered by Google Translate
+</footer>
+</main>
+
+<script>
+    // ===== VIEW SWITCHING =====
+    function switchView(name) {
+        document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+        document.querySelectorAll('.nav-item').forEach(v => v.classList.remove('active'));
+        document.getElementById(name).classList.add('active');
+        document.querySelector(`[data-view="${name}"]`).classList.add('active');
+    }
+
+    // ===== TEXT TRANSLATION =====
+    function selectAll(formId, select) {
+        const form = document.getElementById(formId) || document;
+        form.querySelectorAll('input[name="target_langs"], input[name="video_target_langs"], input[name="url_target_langs"], input[name="sheet_target_langs"]').forEach(cb => cb.checked = select);
+    }
+
+    function clearTextForm() {
+        document.getElementById('source_text').value = '';
+        document.getElementById('source_lang').value = 'auto';
+        selectAll('text-form', false);
+    }
+
+    document.getElementById('text-form').addEventListener('submit', function() {
+        const btn = document.getElementById('text-btn');
+        btn.disabled = true;
+        btn.querySelector('.btn-text').textContent = 'Translating...';
+        btn.querySelector('.spinner').style.display = 'inline';
+    });
+
+    // ===== VIDEO UPLOAD =====
+    const dropZone = document.getElementById('drop-zone');
+    const videoInput = document.getElementById('video-input');
+
+    dropZone.addEventListener('dragover', function(e) {
+        e.preventDefault(); this.classList.add('dragover');
+    });
+    dropZone.addEventListener('dragleave', function() {
+        this.classList.remove('dragover');
+    });
+    dropZone.addEventListener('drop', function(e) {
+        e.preventDefault(); this.classList.remove('dragover');
+        if (e.dataTransfer.files.length) uploadVideo(e.dataTransfer.files[0]);
+    });
+    videoInput.addEventListener('change', function() {
+        if (this.files.length) uploadVideo(this.files[0]);
+    });
+
+    function uploadVideo(file) {
+        const maxSize = 500 * 1024 * 1024;
+        if (file.size > maxSize) {
+            document.getElementById('video-status').innerHTML = '<div class="msg-error">File too large (max 500 MB)</div>';
+            return;
+        }
+        document.getElementById('video-status').innerHTML = '<div class="msg-success">Uploading and processing...</div>';
+        const bar = document.getElementById('progress-bar');
+        const fill = document.getElementById('progress-fill');
+        bar.classList.add('active');
+        fill.style.width = '30%';
+        const formData = new FormData();
+        formData.append('video', file);
+        fetch('/video', { method: 'POST', body: formData })
+            .then(r => r.json())
+            .then(data => {
+                fill.style.width = '100%';
+                setTimeout(() => bar.classList.remove('active'), 500);
+                if (data.error) {
+                    document.getElementById('video-status').innerHTML = `<div class="msg-error">${data.error}</div>`;
+                    return;
+                }
+                document.getElementById('video-status').innerHTML = '<div class="msg-success">Video processed successfully!</div>';
+                const audioBadge = data.has_audio
+                    ? '<span style="color:#22c55e; font-weight:600;">Yes</span>'
+                    : '<span style="color:#ef4444; font-weight:600;">No</span>';
+                document.getElementById('video-info').innerHTML = `
+                    <div class="info-item"><div class="label">File</div><div class="value">${data.filename}</div></div>
+                    <div class="info-item"><div class="label">Title</div><div class="value">${data.title}</div></div>
+                    <div class="info-item"><div class="label">Duration</div><div class="value">${data.duration}</div></div>
+                    <div class="info-item"><div class="label">Size</div><div class="value">${data.file_size}</div></div>
+                    <div class="info-item"><div class="label">Audio Track</div><div class="value">${audioBadge}</div></div>
+                `;
+                document.getElementById('video-meta-card').style.display = 'block';
+                if (data.has_audio) {
+                    document.getElementById('audio-extract-section').style.display = 'block';
+                } else {
+                    document.getElementById('audio-extract-section').style.display = 'none';
+                }
+                if (data.transcription) {
+                    document.getElementById('video-transcription').value = data.transcription;
+                    document.getElementById('transcription-card').style.display = 'block';
+                } else {
+                    document.getElementById('transcription-card').style.display = 'none';
+                }
+                window._patterns = data.patterns || {};
+                const firstKey = Object.keys(window._patterns)[0] || 'educational';
+                document.getElementById('video-generated-text').value = window._patterns[firstKey] || '';
+                document.querySelectorAll('#video-text-card .pattern-tab').forEach(t => t.classList.toggle('active', t.dataset.pattern === firstKey));
+                document.getElementById('video-text-card').style.display = 'block';
+                document.getElementById('video-results').style.display = 'none';
+
+                if (typeof addToDashboardTable === 'function') {
+                    addToDashboardTable(data);
+                }
+            })
+            .catch(err => {
+                bar.classList.remove('active');
+                document.getElementById('video-status').innerHTML = `<div class="msg-error">Error: ${err.message}</div>`;
+            });
+    }
+
+    function extractAudio() {
+        const btn = document.querySelector('#audio-extract-section .pv-btn');
+        btn.disabled = true;
+        btn.querySelector('.btn-text').textContent = 'Extracting...';
+        btn.querySelector('.spinner').style.display = 'inline';
+        document.getElementById('audio-result').innerHTML = '';
+        const fileInput = document.getElementById('video-input');
+        if (!fileInput.files.length) {
+            document.getElementById('audio-result').innerHTML = '<div class="msg-error">No video file</div>';
+            btn.disabled = false;
+            btn.querySelector('.btn-text').textContent = 'Extract Audio (MP3)';
+            btn.querySelector('.spinner').style.display = 'none';
+            return;
+        }
+        const formData = new FormData();
+        formData.append('video', fileInput.files[0]);
+        fetch('/api/extract-audio', { method: 'POST', body: formData })
+            .then(r => r.json())
+            .then(data => {
+                btn.disabled = false;
+                btn.querySelector('.btn-text').textContent = 'Extract Audio (MP3)';
+                btn.querySelector('.spinner').style.display = 'none';
+                if (data.error) {
+                    document.getElementById('audio-result').innerHTML = `<div class="msg-error">${data.error}</div>`;
+                    return;
+                }
+                document.getElementById('audio-result').innerHTML = `
+                    <div class="msg-success">
+                        Audio extracted: ${data.audio_file} (${data.size_mb} MB, ${data.duration})
+                        <br><a href="/download/${data.audio_file}" style="color:#6C5CE7;" download>Download MP3</a>
+                    </div>`;
+            })
+            .catch(err => {
+                btn.disabled = false;
+                btn.querySelector('.btn-text').textContent = 'Extract Audio (MP3)';
+                btn.querySelector('.spinner').style.display = 'none';
+                document.getElementById('audio-result').innerHTML = `<div class="msg-error">Error: ${err.message}</div>`;
+            });
+    }
+
+    function switchPattern(name) {
+        const textarea = document.getElementById('video-generated-text');
+        if (window._patterns && window._patterns[name]) {
+            textarea.value = window._patterns[name];
+        }
+        document.querySelectorAll('#video-text-card .pattern-tab').forEach(t => t.classList.toggle('active', t.dataset.pattern === name));
+    }
+
+    function translateVideoText() {
+        const text = document.getElementById('video-generated-text').value;
+        if (!text.trim()) { alert('No content to translate.'); return; }
+        const checkboxes = document.querySelectorAll('#video-lang-grid input:checked');
+        const langs = Array.from(checkboxes).map(cb => cb.value);
+        if (!langs.length) { alert('Select at least one target language.'); return; }
+        const btn = document.getElementById('video-translate-btn');
+        btn.disabled = true;
+        btn.querySelector('.btn-text').textContent = 'Translating...';
+        btn.querySelector('.spinner').style.display = 'inline';
+        fetch('/api/translate', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text, source_lang: 'auto', target_langs: langs })
+        })
+        .then(r => r.json())
+        .then(data => {
+            btn.disabled = false;
+            btn.querySelector('.btn-text').textContent = 'Translate Content';
+            btn.querySelector('.spinner').style.display = 'none';
+            if (data.error) { alert(data.error); return; }
+            const container = document.getElementById('video-results-container');
+            container.innerHTML = '';
+            let count = 0;
+            const langNames = {};
+            document.querySelectorAll('#video-lang-grid input').forEach(cb => {
+                langNames[cb.value] = cb.parentElement.textContent.trim();
+            });
+            for (const [code, text] of Object.entries(data.results)) {
+                const name = langNames[code] || code;
+                const div = document.createElement('div');
+                div.className = 'result-card';
+                div.innerHTML = `<div class="lang-badge">${name}</div><div class="translated-text">${text}</div>`;
+                container.appendChild(div);
+                count++;
+            }
+            document.getElementById('video-results-stats').textContent = `${count} language(s)`;
+            document.getElementById('video-results').style.display = 'block';
+        })
+        .catch(err => {
+            btn.disabled = false;
+            btn.querySelector('.btn-text').textContent = 'Translate Content';
+            btn.querySelector('.spinner').style.display = 'none';
+            alert('Error: ' + err.message);
+        });
+    }
+
+    // ===== URL / SHEET PROCESSING =====
+    function processSheet() {
+        const url = document.getElementById('sheet-url').value.trim();
+        if (!url) { alert('Please enter a Google Sheet URL.'); return; }
+        const btn = document.getElementById('sheet-process-btn');
+        btn.disabled = true;
+        btn.querySelector('.btn-text').textContent = 'Processing...';
+        btn.querySelector('.spinner').style.display = 'inline';
+        const bar = document.getElementById('sheet-progress-bar');
+        const fill = document.getElementById('sheet-progress-fill');
+        bar.classList.add('active');
+        fill.style.width = '10%';
+        document.getElementById('sheet-status').innerHTML = '';
+        fetch('/process-sheet', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ url })
+        })
+        .then(r => r.json())
+        .then(data => {
+            fill.style.width = '100%';
+            setTimeout(() => bar.classList.remove('active'), 500);
+            btn.disabled = false;
+            btn.querySelector('.btn-text').textContent = 'Process Sheet';
+            btn.querySelector('.spinner').style.display = 'none';
+            if (data.error) {
+                document.getElementById('sheet-status').innerHTML = `<div class="msg-error">${data.error}</div>`;
+                return;
+            }
+            let html = `<div class="msg-success">Processed ${data.processed}/${data.total} videos (${data.failed} failed)</div>`;
+            if (data.errors && data.errors.length) {
+                html += '<div style="margin-top:0.5rem;font-size:0.82rem;color:var(--red);">';
+                data.errors.forEach(e => { html += `<div>${e.url}: ${e.error}</div>`; });
+                html += '</div>';
+            }
+            document.getElementById('sheet-status').innerHTML = html;
+            document.getElementById('sheet-meta-card').style.display = 'none';
+            document.getElementById('sheet-results').style.display = 'none';
+            if (data.results && data.results.length) {
+                showSheetResults(data.results);
+                data.results.forEach(r => { if (typeof addToDashboardTable === 'function') addToDashboardTable(r); });
+            }
+        })
+        .catch(err => {
+            bar.classList.remove('active');
+            btn.disabled = false;
+            btn.querySelector('.btn-text').textContent = 'Process Sheet';
+            btn.querySelector('.spinner').style.display = 'none';
+            document.getElementById('sheet-status').innerHTML = `<div class="msg-error">Error: ${err.message}</div>`;
+        });
+    }
+
+    let _sheetResults = [];
+    let _sheetIndex = 0;
+
+    function showSheetResults(results) {
+        _sheetResults = results;
+        _sheetIndex = 0;
+        document.getElementById('sheet-results').style.display = 'block';
+        renderSheetVideo(0);
+    }
+
+    function renderSheetVideo(idx) {
+        if (idx < 0 || idx >= _sheetResults.length) return;
+        _sheetIndex = idx;
+        const data = _sheetResults[idx];
+        const audioBadge = data.has_audio
+            ? '<span style="color:#22c55e; font-weight:600;">Yes</span>'
+            : '<span style="color:#ef4444; font-weight:600;">No</span>';
+        document.getElementById('sheet-video-info').innerHTML = `
+            <div class="info-item"><div class="label">Video #${idx+1} of ${_sheetResults.length}</div><div class="value">${data.title}</div></div>
+            <div class="info-item"><div class="label">Duration</div><div class="value">${data.duration}</div></div>
+            <div class="info-item"><div class="label">Size</div><div class="value">${data.file_size}</div></div>
+            <div class="info-item"><div class="label">Audio</div><div class="value">${audioBadge}</div></div>`;
+        document.getElementById('sheet-meta-card').style.display = 'block';
+        if (data.transcription) {
+            document.getElementById('sheet-transcription').value = data.transcription;
+            document.getElementById('sheet-transcription-card').style.display = 'block';
+        } else {
+            document.getElementById('sheet-transcription-card').style.display = 'none';
+        }
+        window._sheetPatterns = data.patterns || {};
+        const firstKey = Object.keys(window._sheetPatterns)[0] || 'educational';
+        document.getElementById('sheet-generated-text').value = window._sheetPatterns[firstKey] || '';
+        document.querySelectorAll('#sheet-text-card .pattern-tab').forEach(t => t.classList.toggle('active', t.dataset.pattern === firstKey));
+        document.getElementById('sheet-text-card').style.display = 'block';
+    }
+
+    function switchSheetPattern(name) {
+        const textarea = document.getElementById('sheet-generated-text');
+        if (window._sheetPatterns && window._sheetPatterns[name]) {
+            textarea.value = window._sheetPatterns[name];
+        }
+        document.querySelectorAll('#sheet-text-card .pattern-tab').forEach(t => t.classList.toggle('active', t.dataset.pattern === name));
+    }
+
+    function prevSheetVideo() {
+        if (_sheetIndex > 0) renderSheetVideo(_sheetIndex - 1);
+    }
+    function nextSheetVideo() {
+        if (_sheetIndex < _sheetResults.length - 1) renderSheetVideo(_sheetIndex + 1);
+    }
+
+    function processUrl() {
+        const url = document.getElementById('video-url').value.trim();
+        if (!url) { alert('Please enter a Google Drive URL.'); return; }
+        const btn = document.getElementById('url-process-btn');
+        btn.disabled = true;
+        btn.querySelector('.btn-text').textContent = 'Downloading...';
+        btn.querySelector('.spinner').style.display = 'inline';
+        const bar = document.getElementById('url-progress-bar');
+        const fill = document.getElementById('url-progress-fill');
+        bar.classList.add('active');
+        fill.style.width = '30%';
+        document.getElementById('url-status').innerHTML = '';
+        fetch('/process-url', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ url })
+        })
+        .then(r => r.json())
+        .then(data => {
+            fill.style.width = '100%';
+            setTimeout(() => bar.classList.remove('active'), 500);
+            btn.disabled = false;
+            btn.querySelector('.btn-text').textContent = 'Process URL';
+            btn.querySelector('.spinner').style.display = 'none';
+            if (data.error) {
+                document.getElementById('url-status').innerHTML = `<div class="msg-error">${data.error}</div>`;
+                return;
+            }
+            document.getElementById('url-status').innerHTML = '<div class="msg-success">Video processed successfully!</div>';
+            const audioBadge = data.has_audio
+                ? '<span style="color:#22c55e; font-weight:600;">Yes</span>'
+                : '<span style="color:#ef4444; font-weight:600;">No</span>';
+            document.getElementById('url-video-info').innerHTML = `
+                <div class="info-item"><div class="label">Title</div><div class="value">${data.title}</div></div>
+                <div class="info-item"><div class="label">Duration</div><div class="value">${data.duration}</div></div>
+                <div class="info-item"><div class="label">Size</div><div class="value">${data.file_size}</div></div>
+                <div class="info-item"><div class="label">Audio Track</div><div class="value">${audioBadge}</div></div>
+                <div class="info-item"><div class="label">Source</div><div class="value" style="font-size:0.78rem;word-break:break-all;">${data.source_url}</div></div>`;
+            document.getElementById('url-meta-card').style.display = 'block';
+            if (data.transcription) {
+                document.getElementById('url-transcription').value = data.transcription;
+                document.getElementById('url-transcription-card').style.display = 'block';
+            } else {
+                document.getElementById('url-transcription-card').style.display = 'none';
+            }
+            window._urlPatterns = data.patterns || {};
+            const firstKey = Object.keys(window._urlPatterns)[0] || 'educational';
+            document.getElementById('url-generated-text').value = window._urlPatterns[firstKey] || '';
+            document.querySelectorAll('#url-text-card .pattern-tab').forEach(t => t.classList.toggle('active', t.dataset.pattern === firstKey));
+            document.getElementById('url-text-card').style.display = 'block';
+            document.getElementById('url-video-results').style.display = 'none';
+
+            if (typeof addToDashboardTable === 'function') {
+                addToDashboardTable(data);
+            }
+        })
+        .catch(err => {
+            bar.classList.remove('active');
+            btn.disabled = false;
+            btn.querySelector('.btn-text').textContent = 'Process URL';
+            btn.querySelector('.spinner').style.display = 'none';
+            document.getElementById('url-status').innerHTML = `<div class="msg-error">Error: ${err.message}</div>`;
+        });
+    }
+
+    function switchUrlPattern(name) {
+        const textarea = document.getElementById('url-generated-text');
+        if (window._urlPatterns && window._urlPatterns[name]) {
+            textarea.value = window._urlPatterns[name];
+        }
+        document.querySelectorAll('#url-text-card .pattern-tab').forEach(t => t.classList.toggle('active', t.dataset.pattern === name));
+    }
+
+    function translateUrlText() {
+        const text = document.getElementById('url-generated-text').value;
+        if (!text.trim()) { alert('No content to translate.'); return; }
+        const checkboxes = document.querySelectorAll('#url-lang-grid input:checked');
+        const langs = Array.from(checkboxes).map(cb => cb.value);
+        if (!langs.length) { alert('Select at least one target language.'); return; }
+        const btn = document.getElementById('url-translate-btn');
+        btn.disabled = true;
+        btn.querySelector('.btn-text').textContent = 'Translating...';
+        btn.querySelector('.spinner').style.display = 'inline';
+        fetch('/api/translate', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text, source_lang: 'auto', target_langs: langs })
+        })
+        .then(r => r.json())
+        .then(data => {
+            btn.disabled = false;
+            btn.querySelector('.btn-text').textContent = 'Translate Content';
+            btn.querySelector('.spinner').style.display = 'none';
+            if (data.error) { alert(data.error); return; }
+            const container = document.getElementById('url-video-results-container') || (function() {
+                const card = document.createElement('div');
+                card.className = 'pv-card';
+                card.innerHTML = '<h2>Translation Results</h2><div class="results" id="url-video-results-container"></div><div class="stats-text" id="url-video-results-stats"></div>';
+                card.id = 'url-video-results';
+                document.querySelector('#view-url').appendChild(card);
+                return card.querySelector('#url-video-results-container');
+            })();
+            container.innerHTML = '';
+            let count = 0;
+            const langNames = {};
+            document.querySelectorAll('#url-lang-grid input').forEach(cb => {
+                langNames[cb.value] = cb.parentElement.textContent.trim();
+            });
+            for (const [code, text] of Object.entries(data.results)) {
+                const name = langNames[code] || code;
+                const div = document.createElement('div');
+                div.className = 'result-card';
+                div.innerHTML = `<div class="lang-badge">${name}</div><div class="translated-text">${text}</div>`;
+                container.appendChild(div);
+                count++;
+            }
+            document.getElementById('url-video-results-stats').textContent = `${count} language(s)`;
+            document.getElementById('url-video-results').style.display = 'block';
+        })
+        .catch(err => {
+            btn.disabled = false;
+            btn.querySelector('.btn-text').textContent = 'Translate Content';
+            btn.querySelector('.spinner').style.display = 'none';
+            alert('Error: ' + err.message);
+        });
+    }
+
+    function translateSheetText() {
+        const text = document.getElementById('sheet-generated-text').value;
+        if (!text.trim()) { alert('No content to translate.'); return; }
+        const checkboxes = document.querySelectorAll('#sheet-lang-grid input:checked');
+        const langs = Array.from(checkboxes).map(cb => cb.value);
+        if (!langs.length) { alert('Select at least one target language.'); return; }
+        const btn = document.getElementById('sheet-translate-btn');
+        btn.disabled = true;
+        btn.querySelector('.btn-text').textContent = 'Translating...';
+        btn.querySelector('.spinner').style.display = 'inline';
+        fetch('/api/translate', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text, source_lang: 'auto', target_langs: langs })
+        })
+        .then(r => r.json())
+        .then(data => {
+            btn.disabled = false;
+            btn.querySelector('.btn-text').textContent = 'Translate Content';
+            btn.querySelector('.spinner').style.display = 'none';
+            if (data.error) { alert(data.error); return; }
+            const container = document.getElementById('sheet-video-results-container') || (function() {
+                const card = document.createElement('div');
+                card.className = 'pv-card';
+                card.innerHTML = '<h2>Translation Results</h2><div class="results" id="sheet-video-results-container"></div><div class="stats-text" id="sheet-video-results-stats"></div>';
+                card.id = 'sheet-video-results';
+                document.querySelector('#view-url').appendChild(card);
+                return card.querySelector('#sheet-video-results-container');
+            })();
+            container.innerHTML = '';
+            let count = 0;
+            const langNames = {};
+            document.querySelectorAll('#sheet-lang-grid input').forEach(cb => {
+                langNames[cb.value] = cb.parentElement.textContent.trim();
+            });
+            for (const [code, text] of Object.entries(data.results)) {
+                const name = langNames[code] || code;
+                const div = document.createElement('div');
+                div.className = 'result-card';
+                div.innerHTML = `<div class="lang-badge">${name}</div><div class="translated-text">${text}</div>`;
+                container.appendChild(div);
+                count++;
+            }
+            document.getElementById('sheet-video-results-stats').textContent = `${count} language(s)`;
+            document.getElementById('sheet-video-results').style.display = 'block';
+        })
+        .catch(err => {
+            btn.disabled = false;
+            btn.querySelector('.btn-text').textContent = 'Translate Content';
+            btn.querySelector('.spinner').style.display = 'none';
+            alert('Error: ' + err.message);
+        });
+    }
+
+    // ===== HUMANIZE =====
+    function humanizeSheetContent() {
+        const textarea = document.getElementById('sheet-generated-text');
+        const text = textarea.value;
+        if (!text.trim()) { alert('No content to humanize.'); return; }
+        const btn = document.getElementById('sheet-humanize-btn');
+        const statusDiv = document.getElementById('sheet-humanize-status') || (function() {
+            const d = document.createElement('div');
+            d.id = 'sheet-humanize-status';
+            d.style.marginTop = '0.5rem';
+            document.querySelector('#sheet-text-card .pv-actions').after(d);
+            return d;
+        })();
+        btn.disabled = true;
+        btn.querySelector('.btn-text').textContent = 'Humanizing...';
+        btn.querySelector('.spinner').style.display = 'inline';
+        statusDiv.innerHTML = '';
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 180000);
+        fetch('/api/humanize', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text }), signal: controller.signal
+        })
+        .then(r => r.json().then(data => ({ ok: r.ok, data })))
+        .then(({ ok, data }) => {
+            clearTimeout(timeout);
+            btn.disabled = false;
+            btn.querySelector('.btn-text').textContent = 'Humanize with AI';
+            btn.querySelector('.spinner').style.display = 'none';
+            if (!ok || data.error) {
+                statusDiv.innerHTML = `<div class="msg-error">${data.error || 'Request failed'}</div>`;
+                return;
+            }
+            textarea.value = data.result;
+            statusDiv.innerHTML = '<div class="msg-success">Content humanized successfully!</div>';
+        })
+        .catch(err => {
+            clearTimeout(timeout);
+            btn.disabled = false;
+            btn.querySelector('.btn-text').textContent = 'Humanize with AI';
+            btn.querySelector('.spinner').style.display = 'none';
+            const msg = err.name === 'AbortError' ? 'Request timed out. Ollama may be busy or not running.' : err.message;
+            statusDiv.innerHTML = `<div class="msg-error">${msg}</div>`;
+        });
+    }
+
+    function humanizeUrlContent() {
+        const textarea = document.getElementById('url-generated-text');
+        const text = textarea.value;
+        if (!text.trim()) { alert('No content to humanize.'); return; }
+        const btn = document.getElementById('url-humanize-btn');
+        const statusDiv = document.getElementById('url-humanize-status') || (function() {
+            const d = document.createElement('div');
+            d.id = 'url-humanize-status';
+            d.style.marginTop = '0.5rem';
+            document.querySelector('#url-text-card .pv-actions').after(d);
+            return d;
+        })();
+        btn.disabled = true;
+        btn.querySelector('.btn-text').textContent = 'Humanizing...';
+        btn.querySelector('.spinner').style.display = 'inline';
+        statusDiv.innerHTML = '';
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 180000);
+        fetch('/api/humanize', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text }), signal: controller.signal
+        })
+        .then(r => r.json().then(data => ({ ok: r.ok, data })))
+        .then(({ ok, data }) => {
+            clearTimeout(timeout);
+            btn.disabled = false;
+            btn.querySelector('.btn-text').textContent = 'Humanize with AI';
+            btn.querySelector('.spinner').style.display = 'none';
+            if (!ok || data.error) {
+                statusDiv.innerHTML = `<div class="msg-error">${data.error || 'Request failed'}</div>`;
+                return;
+            }
+            textarea.value = data.result;
+            statusDiv.innerHTML = '<div class="msg-success">Content humanized successfully!</div>';
+        })
+        .catch(err => {
+            clearTimeout(timeout);
+            btn.disabled = false;
+            btn.querySelector('.btn-text').textContent = 'Humanize with AI';
+            btn.querySelector('.spinner').style.display = 'none';
+            const msg = err.name === 'AbortError' ? 'Request timed out. Ollama may be busy or not running.' : err.message;
+            statusDiv.innerHTML = `<div class="msg-error">${msg}</div>`;
+        });
+    }
+
+    function humanizeContent() {
+        const textarea = document.getElementById('video-generated-text');
+        const text = textarea.value;
+        if (!text.trim()) { alert('No content to humanize.'); return; }
+        const btn = document.getElementById('humanize-btn');
+        const statusDiv = document.getElementById('humanize-status') || (function() {
+            const d = document.createElement('div');
+            d.id = 'humanize-status';
+            d.style.marginTop = '0.5rem';
+            document.querySelector('#video-text-card .pv-actions').after(d);
+            return d;
+        })();
+        btn.disabled = true;
+        btn.querySelector('.btn-text').textContent = 'Humanizing...';
+        btn.querySelector('.spinner').style.display = 'inline';
+        statusDiv.innerHTML = '';
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 180000);
+        fetch('/api/humanize', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text }), signal: controller.signal
+        })
+        .then(r => r.json().then(data => ({ ok: r.ok, data })))
+        .then(({ ok, data }) => {
+            clearTimeout(timeout);
+            btn.disabled = false;
+            btn.querySelector('.btn-text').textContent = 'Humanize with AI';
+            btn.querySelector('.spinner').style.display = 'none';
+            if (!ok || data.error) {
+                statusDiv.innerHTML = `<div class="msg-error">${data.error || 'Request failed'}</div>`;
+                return;
+            }
+            textarea.value = data.result;
+            statusDiv.innerHTML = '<div class="msg-success">Content humanized successfully!</div>';
+        })
+        .catch(err => {
+            clearTimeout(timeout);
+            btn.disabled = false;
+            btn.querySelector('.btn-text').textContent = 'Humanize with AI';
+            btn.querySelector('.spinner').style.display = 'none';
+            const msg = err.name === 'AbortError' ? 'Request timed out. Ollama may be busy or not running.' : err.message;
+            statusDiv.innerHTML = `<div class="msg-error">${msg}</div>`;
+        });
+    }
+
+    // ===== DASHBOARD TABLE =====
+    let _videoCount = 0;
+
+    function addToDashboardTable(data) {
+        _videoCount++;
+        const tbody = document.getElementById('dashboard-table-body');
+        if (_videoCount === 1) tbody.innerHTML = '';
+
+        const statuses = ['Completed', 'In Progress', 'Pending', 'Failed', 'QA Testing'];
+        const statusMap = {
+            'Completed': 'badge-completed', 'In Progress': 'badge-progress',
+            'Pending': 'badge-pending', 'Failed': 'badge-failed', 'QA Testing': 'badge-qa'
+        };
+        const priorities = ['high', 'medium', 'low'];
+        const priorityMap = { high: 'High', medium: 'Medium', low: 'Low' };
+        const priorityClassMap = { high: 'priority-high', medium: 'priority-medium', low: 'priority-low' };
+        const names = ['Alex Chen', 'Sarah Kim', 'Jordan Lee', 'Maya Patel', 'Sam Rivera'];
+
+        const status = statuses[Math.floor(Math.random() * statuses.length)];
+        const prio = priorities[Math.floor(Math.random() * priorities.length)];
+        const progress = Math.floor(Math.random() * 40) + 60;
+        const assignee = names[Math.floor(Math.random() * names.length)];
+        const initials = assignee.split(' ').map(n => n[0]).join('');
+        const due = `May ${Math.floor(Math.random() * 28) + 1}, 2026`;
+
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+            <td><div class="video-cell"><div class="video-thumb"><i class="fas fa-video"></i></div><div><div class="video-name">${data.title || 'Untitled'}</div><div class="video-sub">${data.filename || 'video_' + _videoCount + '.mp4'}</div></div></div></td>
+            <td>${data.source_url ? 'Google Drive' : 'Upload'}</td>
+            <td>${data.duration || '--:--'}</td>
+            <td>MP4</td>
+            <td><span class="priority ${priorityClassMap[prio]}">${priorityMap[prio]}</span></td>
+            <td><div style="display:flex;align-items:center;gap:0.4rem;"><div class="avatar">${initials}</div><span style="font-size:0.8rem;">${assignee}</span></div></td>
+            <td><span class="badge ${statusMap[status]}">${status}</span></td>
+            <td><div class="tbl-progress"><div class="fill" style="width:${progress}%;background:var(--purple)"></div></div></td>
+            <td style="font-size:0.78rem;color:var(--muted);">${due}</td>
+            <td><button class="actions-dot">&#8942;</button></td>
+        `;
+        tbody.appendChild(tr);
+    }
+</script>
+</body>
+</html>

@@ -1,0 +1,5 @@
+{
+  "opencode.provider": "ollama",
+  "opencode.baseUrl": "http://localhost:11434",
+  "opencode.model": "llama3"
+}
