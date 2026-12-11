@@ -12,3 +12,6 @@ gdown>=5.1.0
 gspread>=6.1.0
 google-auth>=2.29.0
 streamlit>=1.35.0
+langchain
+langchain-community
+langchain-openai

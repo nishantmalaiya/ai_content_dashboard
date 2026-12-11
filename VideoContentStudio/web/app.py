@@ -10,11 +10,22 @@ _BASE = str(Path(__file__).resolve().parent.parent)
 if _BASE not in sys.path:
     sys.path.insert(0, _BASE)
 
-from flask import Flask, render_template, request, jsonify, send_from_directory
+from dotenv import load_dotenv
+load_dotenv(dotenv_path=str(Path(_BASE) / ".env"), verbose=True)
+
+from concurrent.futures import ThreadPoolExecutor
+import queue
+import threading
+import time
+from datetime import datetime, timedelta
+
+from flask import Flask, render_template, request, jsonify, send_from_directory, Response, stream_with_context
 
 from src.core.translator import ContentTranslator, LANGUAGE_MAP
 from src.core.video_processor import VideoProcessor
 from src.core.humanizer import ContentHumanizer
+from src.core.database import Database
+from src.core.media_pipeline import MediaPipeline
 from src.utils.drive_downloader import (
     is_google_drive_url,
     download_from_drive,
@@ -80,6 +91,14 @@ def index():
     return render_template("index.html", languages=LANGUAGES)
 
 
+@app.after_request
+def add_header(response):
+    response.headers['Cache-Control'] = 'no-store, no-cache, must-revalidate, post-check=0, pre-check=0, max-age=0'
+    response.headers['Pragma'] = 'no-cache'
+    response.headers['Expires'] = '-1'
+    return response
+
+
 @app.route("/video", methods=["POST"])
 def upload_video():
     if "video" not in request.files:
@@ -88,6 +107,9 @@ def upload_video():
     file = request.files["video"]
     if not file.filename:
         return jsonify({"error": "Empty filename"}), 400
+
+    source_lang = request.form.get("source_lang", "auto")
+    target_langs = request.form.getlist("target_langs")
 
     ext = Path(file.filename).suffix.lower()
     supported = VideoProcessor.SUPPORTED_EXTENSIONS
@@ -99,7 +121,7 @@ def upload_video():
     file.save(str(save_path))
 
     try:
-        result = _process_video_file(save_path, file.filename)
+        result = _process_video_file(save_path, file.filename, source_lang=source_lang, target_langs=target_langs)
         result["filename"] = file.filename
         return jsonify(result)
 
@@ -144,11 +166,29 @@ def process_url():
                 pass
 
 
-def _process_video_file(video_path: Path, original_filename: str) -> dict:
+def _translate_languages_parallel(translator: ContentTranslator, text: str, target_langs: list[str]) -> dict[str, str]:
+    """Translate text into multiple target languages concurrently."""
+    if not target_langs:
+        return {}
+
+    def _one(lang_code: str) -> tuple[str, str]:
+        try:
+            return lang_code, translator.translate_text(text, lang_code)
+        except Exception as e:
+            return lang_code, f"Error: {e}"
+
+    if len(target_langs) == 1:
+        k, v = _one(target_langs[0])
+        return {k: v}
+
+    with ThreadPoolExecutor(max_workers=min(8, len(target_langs))) as pool:
+        return dict(pool.map(_one, target_langs))
+
+
+def _process_video_file(video_path: Path, original_filename: str, source_lang: str = "auto", target_langs: list[str] | None = None) -> dict:
     original_stem = Path(original_filename).stem
     proc = VideoProcessor()
-    meta = proc.extract_metadata(video_path)
-    has_audio = proc.has_audio(video_path)
+    meta, has_audio = proc.probe_media(video_path)
     file_size_mb = round(video_path.stat().st_size / (1024 * 1024), 2)
     dur_str = ""
     if meta.duration:
@@ -159,7 +199,15 @@ def _process_video_file(video_path: Path, original_filename: str) -> dict:
 
     transcription = ""
     if has_audio:
-        transcription = proc.transcribe(video_path)
+        transcription = proc.transcribe(video_path, language=source_lang)
+
+    translations = {}
+    if target_langs and transcription and not transcription.startswith("[") and len(transcription) > 5:
+        try:
+            translator = ContentTranslator(source_lang=source_lang)
+            translations = _translate_languages_parallel(translator, transcription, target_langs)
+        except Exception:
+            pass
 
     body = transcription if (transcription and not transcription.startswith("[") and len(transcription) > 10) else f"This video covers {original_stem.replace('-', ' ').replace('_', ' ')}."
 
@@ -263,23 +311,13 @@ def _process_video_file(video_path: Path, original_filename: str) -> dict:
 
     try:
         from src.templates.content_writer import ContentWriterTemplate
-        sents = [s.strip() for s in body.split(".") if s.strip()]
-        patterns["content_writer"] = ContentWriterTemplate().render({
-            "business_id": title_clean,
-            "tagline_1": sents[0] + "." if sents else body[:200],
-            "tagline_2": sents[1] + "." if len(sents) > 1 else "",
-            "section1_heading": "Key Highlights",
-            "section1_body": ". ".join(sents[2:5]) + "." if len(sents) >= 5 else body[400:800] if len(body) > 400 else body,
-            "section2_heading": "Features & Benefits",
-            "section2_body": ". ".join(sents[5:8]) + "." if len(sents) >= 8 else body[800:1200] if len(body) > 800 else body,
-            "section3_heading": "Services",
-            "section3_body": ". ".join(sents[8:11]) + "." if len(sents) >= 11 else body[1200:1600] if len(body) > 1200 else body,
-            "section4_heading": "Additional Info",
-            "section4_body": sents[-1] + "." if sents else "",
-            "footer": "",
-        })
-    except Exception:
+        cw_gen = ContentWriterTemplate()
+        cw_variations = cw_gen.generate_5_writers(title_clean, body)
+        patterns.update(cw_variations)
+    except Exception as e:
         patterns["content_writer"] = body
+        for i in range(1, 6):
+            patterns[f"content_writer_{i}"] = f"Writer {i}:\n{body}"
 
     try:
         from src.templates.descriptive import DescriptiveArticle
@@ -312,9 +350,162 @@ def _process_video_file(video_path: Path, original_filename: str) -> dict:
         "file_size": f"{file_size_mb} MB",
         "has_audio": has_audio,
         "transcription": transcription if transcription and not transcription.startswith("[") else "",
+        "translations": translations,
         "patterns": patterns,
         "generated_text": first_pattern,
     }
+
+
+def _process_sheet_stream(sheet_url: str, target_langs: list[str], use_status_update: bool = True):
+    """Generator that yields SSE events while processing a sheet."""
+    try:
+        if use_status_update:
+            try:
+                video_entries = fetch_sheet_with_status(sheet_url)
+                video_urls = [e["url"] for e in video_entries]
+                row_map = {e["url"]: e["row_index"] for e in video_entries}
+            except Exception as e:
+                import traceback
+                app.logger.error(f"Failed to fetch sheet with status: {e}\n{traceback.format_exc()}")
+                video_urls = fetch_sheet_urls(sheet_url)
+                row_map = {}
+        else:
+            video_urls = fetch_sheet_urls(sheet_url)
+            row_map = {}
+    except Exception as e:
+        yield f"data: {json.dumps({'step': 'error', 'status': 'failed', 'error': f'Failed to read sheet: {e}'})}\n\n"
+        return
+
+    if not video_urls:
+        yield f"data: {json.dumps({'step': 'error', 'status': 'failed', 'error': 'No video URLs found in sheet'})}\n\n"
+        return
+
+    total = len(video_urls)
+    yield f"data: {json.dumps({'step': 'init', 'status': 'processing', 'total': total, 'progress': 0})}\n\n"
+
+    translator = ContentTranslator()
+    humanizer = ContentHumanizer()
+    results = []
+    errors = []
+
+    for idx, video_url in enumerate(video_urls):
+        save_path = None
+        row_index = row_map.get(video_url)
+        row_columns = {}
+        video_num = idx + 1
+        base_progress = int((idx / total) * 80)
+
+        yield f"data: {json.dumps({'step': 'download', 'status': 'processing', 'video': video_num, 'total': total, 'progress': base_progress, 'url': video_url})}\n\n"
+
+        try:
+            save_path = download_from_drive(video_url, UPLOAD_DIR)
+
+            yield f"data: {json.dumps({'step': 'transcription', 'status': 'processing', 'video': video_num, 'total': total, 'progress': base_progress + 10, 'url': video_url})}\n\n"
+
+            result = _process_video_file(save_path, save_path.name)
+            result["source_url"] = video_url
+            results.append(result)
+
+            native_text = result.get("transcription", "") or result.get("generated_text", "")
+
+            if row_index:
+                row_columns["Native Transcription"] = native_text[:50000]
+                row_columns["Transcript Languages"] = ", ".join(target_langs) if target_langs else "en"
+                row_columns["Translation Status"] = "Pending"
+
+            yield f"data: {json.dumps({'step': 'translation', 'status': 'processing', 'video': video_num, 'total': total, 'progress': base_progress + 30, 'url': video_url})}\n\n"
+
+            translation_data = {}
+            if target_langs and native_text:
+                for lang in target_langs:
+                    try:
+                        translated = translator.translate_text(native_text, lang)
+                        translation_data[lang] = translated
+                    except Exception:
+                        translation_data[lang] = ""
+                if row_index:
+                    row_columns["Translation Status"] = "Completed"
+                    row_columns["Translation Data"] = json.dumps(translation_data, ensure_ascii=False)[:50000]
+            elif row_index:
+                row_columns["Translation Status"] = "N/A"
+
+            yield f"data: {json.dumps({'step': 'humanization', 'status': 'processing', 'video': video_num, 'total': total, 'progress': base_progress + 50, 'url': video_url})}\n\n"
+
+            if native_text:
+                try:
+                    humanized = humanizer.humanize(native_text[:3000])
+                    if row_index:
+                        row_columns["Humanize With Ai Status"] = "Completed"
+                        row_columns["Humanize With Ai Data"] = humanized[:50000]
+                except Exception:
+                    if row_index:
+                        row_columns["Humanize With Ai Status"] = "Failed"
+                        row_columns["Humanize With Ai Data"] = ""
+            elif row_index:
+                row_columns["Humanize With Ai Status"] = "N/A"
+
+            if row_index and row_columns:
+                try:
+                    update_row_columns(sheet_url, [{"row_index": row_index, "columns": row_columns}])
+                except Exception as e:
+                    app.logger.warning(f"Failed to update columns for row {row_index}: {e}")
+                try:
+                    update_sheet_statuses(sheet_url, [{"row_index": row_index, "status": "Completed"}])
+                except Exception as e:
+                    app.logger.warning(f"Failed to update status for row {row_index}: {e}")
+
+            yield f"data: {json.dumps({'step': 'export', 'status': 'completed', 'video': video_num, 'total': total, 'progress': base_progress + 80, 'url': video_url})}\n\n"
+
+        except Exception as e:
+            err_entry = {"url": video_url, "error": str(e)}
+            errors.append(err_entry)
+            if row_index:
+                try:
+                    update_row_columns(sheet_url, [{"row_index": row_index, "columns": {"Translation Status": "Failed", "Humanize With Ai Status": "Failed"}}])
+                except Exception as e2:
+                    app.logger.warning(f"Failed to update columns for row {row_index}: {e2}")
+                try:
+                    update_sheet_statuses(sheet_url, [{"row_index": row_index, "status": "Failed"}])
+                except Exception as e2:
+                    app.logger.warning(f"Failed to update status for row {row_index}: {e2}")
+
+            yield f"data: {json.dumps({'step': 'error', 'status': 'failed', 'video': video_num, 'total': total, 'progress': base_progress + 80, 'error': str(e), 'url': video_url})}\n\n"
+        finally:
+            if save_path and save_path.exists():
+                try:
+                    save_path.unlink(missing_ok=True)
+                except Exception:
+                    pass
+
+    yield f"data: {json.dumps({'step': 'complete', 'status': 'done', 'total': total, 'processed': len(results), 'failed': len(errors), 'progress': 100, 'results': results, 'errors': errors})}\n\n"
+
+
+@app.route("/process-sheet-stream", methods=["POST"])
+def process_sheet_stream():
+    try:
+        data = request.get_json(silent=True) or {}
+    except Exception:
+        data = {}
+    if not data or not data.get("url", "").strip():
+        return jsonify({"error": "No URL provided"}), 400
+
+    sheet_url = data["url"].strip()
+    target_langs = data.get("target_langs", [])
+    use_status_update = data.get("update_status", True)
+
+    def generate():
+        for event in _process_sheet_stream(sheet_url, target_langs, use_status_update):
+            yield event
+
+    return Response(
+        stream_with_context(generate()),
+        mimetype="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
+    )
 
 
 @app.route("/process-sheet", methods=["POST"])
@@ -336,7 +527,9 @@ def process_sheet():
                 video_entries = fetch_sheet_with_status(sheet_url)
                 video_urls = [e["url"] for e in video_entries]
                 row_map = {e["url"]: e["row_index"] for e in video_entries}
-            except Exception:
+            except Exception as e:
+                import traceback
+                app.logger.error(f"Failed to fetch sheet with status: {e}\n{traceback.format_exc()}")
                 video_urls = fetch_sheet_urls(sheet_url)
                 row_map = {}
         else:
@@ -350,8 +543,6 @@ def process_sheet():
 
     results = []
     errors = []
-    status_updates = []
-    column_updates = []
 
     translator = ContentTranslator()
     humanizer = ContentHumanizer()
@@ -400,31 +591,28 @@ def process_sheet():
             elif row_index:
                 row_columns["Humanize With Ai Status"] = "N/A"
 
-            if row_index:
-                status_updates.append({
-                    "row_index": row_index,
-                    "status": "Completed",
-                })
-                column_updates.append({
-                    "row_index": row_index,
-                    "columns": row_columns,
-                })
+            if row_index and row_columns:
+                try:
+                    update_row_columns(sheet_url, [{"row_index": row_index, "columns": row_columns}])
+                except Exception as e:
+                    app.logger.warning(f"Failed to update columns for row {row_index}: {e}")
+                try:
+                    update_sheet_statuses(sheet_url, [{"row_index": row_index, "status": "Completed"}])
+                except Exception as e:
+                    app.logger.warning(f"Failed to update status for row {row_index}: {e}")
 
         except Exception as e:
             err_entry = {"url": video_url, "error": str(e)}
             errors.append(err_entry)
             if row_index:
-                status_updates.append({
-                    "row_index": row_index,
-                    "status": "Failed",
-                })
-                column_updates.append({
-                    "row_index": row_index,
-                    "columns": {
-                        "Translation Status": "Failed",
-                        "Humanize With Ai Status": "Failed",
-                    },
-                })
+                try:
+                    update_row_columns(sheet_url, [{"row_index": row_index, "columns": {"Translation Status": "Failed", "Humanize With Ai Status": "Failed"}}])
+                except Exception as e2:
+                    app.logger.warning(f"Failed to update columns for row {row_index}: {e2}")
+                try:
+                    update_sheet_statuses(sheet_url, [{"row_index": row_index, "status": "Failed"}])
+                except Exception as e2:
+                    app.logger.warning(f"Failed to update status for row {row_index}: {e2}")
         finally:
             if save_path and save_path.exists():
                 try:
@@ -432,26 +620,12 @@ def process_sheet():
                 except Exception:
                     pass
 
-    if column_updates:
-        try:
-            update_row_columns(sheet_url, column_updates)
-        except Exception as e:
-            app.logger.warning(f"Failed to update sheet columns: {e}")
-
-    if status_updates:
-        try:
-            update_sheet_statuses(sheet_url, status_updates)
-        except Exception as e:
-            app.logger.warning(f"Failed to update sheet statuses: {e}")
-
     return jsonify({
         "total": len(video_urls),
         "processed": len(results),
         "failed": len(errors),
         "results": results,
         "errors": errors,
-        "status_updated": len(status_updates),
-        "columns_updated": len(column_updates),
     })
 
 
@@ -472,12 +646,7 @@ def api_translate():
         return jsonify({"error": "No text provided"}), 400
 
     t = ContentTranslator(source_lang=source_lang)
-    results = {}
-    for lang in target_langs:
-        try:
-            results[lang] = t.translate_text(source_text, lang)
-        except Exception as e:
-            results[lang] = f"Error: {e}"
+    results = _translate_languages_parallel(t, source_text, target_langs)
 
     return jsonify({"results": results})
 
@@ -505,9 +674,8 @@ def api_extract_audio():
         result_path = proc.extract_audio(save_path, audio_path)
         audio_size = round(result_path.stat().st_size / (1024 * 1024), 2)
 
-        from moviepy import VideoFileClip
-        with VideoFileClip(str(save_path)) as clip:
-            dur = clip.duration or 0
+        meta, _ = proc.probe_media(save_path)
+        dur = meta.duration.total_seconds() if meta.duration else 0
 
         h, rem = divmod(int(dur), 3600)
         m, s = divmod(rem, 60)
@@ -551,11 +719,58 @@ def api_humanize():
 
     text = data["text"]
     model = data.get("model", "llama3:latest")
+    target_langs = data.get("target_langs", [])
 
     try:
         humanizer = ContentHumanizer(model=model)
         result = humanizer.humanize(text)
-        return jsonify({"result": result})
+        from src.templates.content_writer import ContentWriterTemplate
+        writer_variations = ContentWriterTemplate().generate_5_writers("Humanized Copy", result)
+
+        translations = {}
+        writer_translations = {}
+
+        if target_langs and isinstance(target_langs, list) and result:
+            try:
+                translator = ContentTranslator(source_lang="auto")
+
+                def _translate_humanized_lang(code: str) -> tuple[str, str, dict[str, str]]:
+                    try:
+                        main_tr = translator.translate_text(result, code)
+                        writer_items = [
+                            (w_key, w_text)
+                            for w_key, w_text in writer_variations.items()
+                            if w_text and w_key.startswith("content_writer_")
+                        ]
+                        w_dict: dict[str, str] = {}
+                        if writer_items:
+                            def _tr_writer(item: tuple[str, str]) -> tuple[str, str]:
+                                w_key, w_text = item
+                                try:
+                                    return w_key, translator.translate_text(w_text, code)
+                                except Exception:
+                                    return w_key, w_text
+
+                            with ThreadPoolExecutor(max_workers=min(5, len(writer_items))) as wpool:
+                                w_dict = dict(wpool.map(_tr_writer, writer_items))
+                        return code, main_tr, w_dict
+                    except Exception as te:
+                        return code, f"Error: {te}", {}
+
+                with ThreadPoolExecutor(max_workers=min(6, len(target_langs))) as pool:
+                    for code, main_tr, w_dict in pool.map(_translate_humanized_lang, target_langs):
+                        translations[code] = main_tr
+                        if w_dict:
+                            writer_translations[code] = w_dict
+            except Exception:
+                pass
+
+        return jsonify({
+            "result": result,
+            "writer_variations": writer_variations,
+            "translations": translations,
+            "writer_translations": writer_translations,
+        })
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
@@ -565,5 +780,74 @@ def api_languages():
     return jsonify(LANGUAGES)
 
 
+@app.route("/api/v1/media/translate", methods=["POST"])
+def api_v1_media_translate():
+    file = request.files.get("video") or request.files.get("file") or request.files.get("audio")
+    if not file or not file.filename:
+        return jsonify({"error": "No media file provided (field: 'video' or 'file')"}), 400
+
+    target_language = request.form.get("target_language") or request.form.get("target_lang") or "English"
+    voice_enabled_raw = request.form.get("voice_enabled", "false")
+    voice_enabled = str(voice_enabled_raw).lower() in {"true", "1", "yes", "on"}
+
+    ext = Path(file.filename).suffix.lower()
+    if not VideoProcessor.is_supported(file.filename):
+        return jsonify({"error": f"Unsupported media extension: {ext}"}), 400
+
+    job_id = uuid.uuid4().hex
+    save_name = f"{job_id}{ext}"
+    save_path = UPLOAD_DIR / save_name
+    file.save(str(save_path))
+
+    db = Database()
+    db.create_job(job_id=job_id, target_language=target_language, target_language_code=target_language[:2].lower())
+
+    pipeline = MediaPipeline(db=db)
+
+    def run_worker():
+        pipeline.process_translation_job(
+            job_id=job_id,
+            media_path=save_path,
+            target_language=target_language,
+            voice_enabled=voice_enabled,
+        )
+
+    t = threading.Thread(target=run_worker, daemon=True)
+    t.start()
+
+    return jsonify({
+        "job_id": job_id,
+        "status": "processing",
+    }), 202
+
+
+@app.route("/api/v1/media/translate/<job_id>", methods=["GET"])
+def api_v1_get_media_translate(job_id: str):
+    db = Database()
+    job = db.get_job(job_id)
+    if not job:
+        return jsonify({"error": f"Job not found: {job_id}"}), 404
+
+    return jsonify({
+        "job_id": job["id"],
+        "status": job["status"],
+        "source_language": job.get("source_language"),
+        "source_language_code": job.get("source_language_code"),
+        "target_language": job.get("target_language"),
+        "target_language_code": job.get("target_language_code"),
+        "confidence": job.get("confidence"),
+        "original_transcript": job.get("transcript"),
+        "translated_transcript": job.get("translation"),
+        "translated_audio": job.get("audio_url"),
+        "dubbed_video": job.get("video_url"),
+        "stage_logs": job.get("stage_logs"),
+        "error_log": job.get("error_log"),
+        "execution_time_ms": job.get("execution_time_ms"),
+        "created_at": job.get("created_at"),
+        "updated_at": job.get("updated_at"),
+    })
+
+
 if __name__ == "__main__":
     app.run(debug=True, host="0.0.0.0", port=5000)
+

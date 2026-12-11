@@ -4,11 +4,12 @@ import csv
 import io
 import os
 import re
+import time
 import uuid
 from pathlib import Path
 from urllib.request import urlopen
 
-import gdown
+import requests
 import gspread
 from google.oauth2.service_account import Credentials
 
@@ -60,18 +61,37 @@ def download_from_drive(url: str, output_dir: str | Path, max_retries: int = 2) 
 
     ext = ".mp4"
     output_path = output_dir / f"{uuid.uuid4().hex}{ext}"
-    output_str = str(output_path)
 
+    session = requests.Session()
     last_error = None
+
     for attempt in range(1 + max_retries):
         try:
-            gdown.download(id=file_id, output=output_str, quiet=False, resume=True)
-            if output_path.exists() and output_path.stat().st_size > 0:
-                return output_path
+            warn_url = f"https://drive.google.com/uc?id={file_id}&export=download"
+            resp = session.get(warn_url, timeout=60)
+
+            inputs = {}
+            for name, value in re.findall(
+                r'<input[^>]*name="([^"]+)"[^>]*value="([^"]*)"', resp.text
+            ):
+                inputs[name] = value
+
+            form_action = "https://drive.usercontent.google.com/download"
+            dl_resp = session.get(form_action, params=inputs, stream=True, timeout=300)
+
+            ct = dl_resp.headers.get("Content-Type", "")
+            if "text/html" not in ct:
+                with open(output_path, "wb") as f:
+                    for chunk in dl_resp.iter_content(chunk_size=8192):
+                        if chunk:
+                            f.write(chunk)
+                if output_path.exists() and output_path.stat().st_size > 0:
+                    return output_path
+
+            last_error = RuntimeError(f"Unexpected response: {ct}")
         except Exception as e:
             last_error = e
-            import time
-            time.sleep(1)
+            time.sleep(2)
 
     for p in output_dir.glob(f"{output_path.stem}*"):
         try:
@@ -111,8 +131,7 @@ def get_gspread_client() -> gspread.Client:
             "Google service account JSON key file"
         )
     scopes = [
-        "https://spreadsheets.google.com/feeds",
-        "https://www.googleapis.com/auth/drive",
+        "https://www.googleapis.com/auth/spreadsheets",
     ]
     creds = Credentials.from_service_account_file(creds_path, scopes=scopes)
     return gspread.authorize(creds)
@@ -159,11 +178,15 @@ def update_sheet_statuses(
     sheet = client.open_by_key(sheet_id).sheet1
 
     headers = sheet.row_values(1)
-    if status_column not in headers:
+    normalized_headers = [h.strip() for h in headers]
+    clean_status_col = status_column.strip()
+    if clean_status_col not in normalized_headers:
         col_idx = len(headers) + 1
         sheet.update_cell(1, col_idx, status_column)
+        headers.append(status_column)
+        normalized_headers.append(clean_status_col)
     else:
-        col_idx = headers.index(status_column) + 1
+        col_idx = normalized_headers.index(clean_status_col) + 1
 
     cell_list = []
     for update in status_updates:
@@ -198,6 +221,7 @@ def update_row_columns(
     client = get_gspread_client()
     sheet = client.open_by_key(sheet_id).sheet1
     headers = sheet.row_values(1)
+    normalized_headers = [h.strip() for h in headers]
 
     cell_list = []
     for update in row_updates:
@@ -206,12 +230,14 @@ def update_row_columns(
         if not row or not columns:
             continue
         for col_name, value in columns.items():
-            if col_name not in headers:
+            clean_col = col_name.strip()
+            if clean_col not in normalized_headers:
                 col_idx = len(headers) + 1
                 sheet.update_cell(1, col_idx, col_name)
                 headers.append(col_name)
+                normalized_headers.append(clean_col)
             else:
-                col_idx = headers.index(col_name) + 1
+                col_idx = normalized_headers.index(clean_col) + 1
             cell_list.append(gspread.Cell(row, col_idx, str(value)))
 
     if cell_list:

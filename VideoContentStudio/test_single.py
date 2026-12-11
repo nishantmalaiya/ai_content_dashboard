@@ -1,9 +1,9 @@
 import subprocess, sys, time, json, urllib.request, os, signal
 
 # Clean up old uploads
-for f in os.listdir(r'D:\python\ai_content_dashboard\VideoContentStudio\data\uploads'):
+for f in os.listdir('data/uploads'):
     if f != 'audio_cadb98f472cd4d76a5ab9e6970c5079b.mp3':
-        try: os.remove(os.path.join(r'D:\python\ai_content_dashboard\VideoContentStudio\data\uploads', f))
+        try: os.remove(os.path.join('data/uploads', f))
         except: pass
 
 proc = subprocess.Popen(
@@ -16,7 +16,7 @@ from web.app import app
 print('Flask starting...', flush=True)
 app.run(host='0.0.0.0', port=5006, threaded=True, debug=False)
 """],
-    cwd=r'D:\python\ai_content_dashboard\VideoContentStudio',
+    cwd='.',
     stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
     text=True
 )

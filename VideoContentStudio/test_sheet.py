@@ -9,7 +9,7 @@ sys.path.insert(0, 'web')
 from web.app import app
 app.run(host='0.0.0.0', port=5003, threaded=True, debug=False)
 """],
-    cwd=r'D:\python\ai_content_dashboard\VideoContentStudio',
+    cwd='.',
     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
 )
 time.sleep(4)
