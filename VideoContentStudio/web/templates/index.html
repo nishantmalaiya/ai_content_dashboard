@@ -1301,6 +1301,20 @@
         <h2><i class="fas fa-microphone" style="color:var(--green);margin-right:0.4rem;"></i> Transcription</h2>
         <textarea id="video-transcription" readonly style="min-height:100px;"></textarea>
     </div>
+    <div id="video-aspects-card" class="pv-card" style="display:none;">
+        <h2><i class="fas fa-list-check" style="color:var(--cyan);margin-right:0.4rem;"></i> Interview Aspects</h2>
+        <div class="pattern-tabs" style="flex-wrap:wrap;">
+            <button type="button" class="pattern-tab active" data-aspect="introduction" onclick="switchAspect('introduction')">Introduction</button>
+            <button type="button" class="pattern-tab" data-aspect="profession" onclick="switchAspect('profession')">Profession</button>
+            <button type="button" class="pattern-tab" data-aspect="early_life" onclick="switchAspect('early_life')">Early Life</button>
+            <button type="button" class="pattern-tab" data-aspect="role_models" onclick="switchAspect('role_models')">Role Models</button>
+            <button type="button" class="pattern-tab" data-aspect="favourite_quote" onclick="switchAspect('favourite_quote')">Favourite Quote</button>
+            <button type="button" class="pattern-tab" data-aspect="struggle_and_achievements" onclick="switchAspect('struggle_and_achievements')">Struggle &amp; Achievements</button>
+            <button type="button" class="pattern-tab" data-aspect="advice_for_youth" onclick="switchAspect('advice_for_youth')">Advice for Youth</button>
+            <button type="button" class="pattern-tab" data-aspect="general_message" onclick="switchAspect('general_message')">General Message</button>
+        </div>
+        <textarea id="video-aspect-text" readonly style="min-height:120px;"></textarea>
+    </div>
     <div id="video-text-card" class="pv-card" style="display:none;">
         <h2><i class="fas fa-file-lines" style="color:var(--purple);margin-right:0.4rem;"></i> Script Patterns</h2>
         <div class="pattern-tabs">
@@ -1310,6 +1324,7 @@
             <button class="pattern-tab" data-pattern="documentary" onclick="switchPattern('documentary')">Documentary</button>
             <button class="pattern-tab" data-pattern="storytelling" onclick="switchPattern('storytelling')">Storytelling</button>
             <button class="pattern-tab" data-pattern="news" onclick="switchPattern('news')">News</button>
+            <button class="pattern-tab" data-pattern="interview_aspects" onclick="switchPattern('interview_aspects')">Interview Aspects</button>
         </div>
         <div id="video-writer-styles-bar" class="writer-styles-bar">
             <div class="bar-title"><i class="fas fa-feather-pointed"></i> 5 Creative Content Writer Styles:</div>
@@ -1594,6 +1609,7 @@
                 <button class="pattern-tab" data-pattern="documentary" onclick="switchSheetPattern('documentary')">Documentary</button>
                 <button class="pattern-tab" data-pattern="storytelling" onclick="switchSheetPattern('storytelling')">Storytelling</button>
                 <button class="pattern-tab" data-pattern="news" onclick="switchSheetPattern('news')">News</button>
+                <button class="pattern-tab" data-pattern="interview_aspects" onclick="switchSheetPattern('interview_aspects')">Interview Aspects</button>
             </div>
             <div id="sheet-writer-styles-bar" class="writer-styles-bar">
                 <div class="bar-title"><i class="fas fa-feather-pointed"></i> 5 Creative Content Writer Styles:</div>
@@ -1682,6 +1698,7 @@
             <button class="pattern-tab" data-pattern="documentary" onclick="switchUrlPattern('documentary')">Documentary</button>
             <button class="pattern-tab" data-pattern="storytelling" onclick="switchUrlPattern('storytelling')">Storytelling</button>
             <button class="pattern-tab" data-pattern="news" onclick="switchUrlPattern('news')">News</button>
+            <button class="pattern-tab" data-pattern="interview_aspects" onclick="switchUrlPattern('interview_aspects')">Interview Aspects</button>
         </div>
         <div id="url-writer-styles-bar" class="writer-styles-bar">
             <div class="bar-title"><i class="fas fa-feather-pointed"></i> 5 Creative Content Writer Styles:</div>
@@ -1920,8 +1937,8 @@
     }
 
     function uploadVideo(file) {
-        const maxSize = 500 * 1024 * 1024;
-        if (file.size > maxSize) { document.getElementById('video-status').innerHTML = '<div class="msg-error">File too large (max 500 MB)</div>'; return; }
+        const maxSize = 5000 * 1024 * 1024;
+        if (file.size > maxSize) { document.getElementById('video-status').innerHTML = '<div class="msg-error">File too large (max 5000 MB)</div>'; return; }
         document.getElementById('video-status').innerHTML = '<div class="msg-success">Uploading and processing...</div>';
         const bar = document.getElementById('progress-bar');
         const fill = document.getElementById('progress-fill');
@@ -1951,6 +1968,13 @@
                 document.getElementById('audio-extract-section').style.display = data.has_audio ? 'block' : 'none';
                 if (data.transcription) { document.getElementById('video-transcription').value = data.transcription; document.getElementById('transcription-card').style.display = 'block'; }
                 else { document.getElementById('transcription-card').style.display = 'none'; }
+                window._structuredAspects = data.structured_aspects || {};
+                if (data.transcription && Object.keys(window._structuredAspects).length > 0) {
+                    switchAspect('introduction');
+                    document.getElementById('video-aspects-card').style.display = 'block';
+                } else {
+                    document.getElementById('video-aspects-card').style.display = 'none';
+                }
                 window._patterns = data.patterns || {};
                 var firstKey = Object.keys(window._patterns)[0] || 'educational';
                 document.getElementById('video-generated-text').value = window._patterns[firstKey] || '';
@@ -2021,7 +2045,15 @@
         }
     }
 
-    function switchPattern(name) {
+    function switchAspect(key) {
+    var aspects = window._structuredAspects || {};
+    document.getElementById('video-aspect-text').value = aspects[key] || 'Not mentioned in transcription.';
+    document.querySelectorAll('#video-aspects-card .pattern-tab').forEach(function(t) {
+        t.classList.toggle('active', t.dataset.aspect === key);
+    });
+}
+
+function switchPattern(name) {
         var t = document.getElementById('video-generated-text');
         var bar = document.getElementById('video-writer-styles-bar');
         if (name === 'content_writer' || name.startsWith('content_writer_')) {

@@ -1,9 +1,13 @@
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
+import logging
 from pathlib import Path
+import time
 from typing import List, Optional, Tuple
 import wave
+
+logger = logging.getLogger(__name__)
 
 LANG_LOCALE_MAP = {
     "gu": "gu-IN", "hi": "hi-IN", "mr": "mr-IN", "pa": "pa-IN",
@@ -46,10 +50,35 @@ def _recognize_google_chunk(audio_data, locale: str) -> str:
     return recognizer.recognize_google(audio_data, language=locale)
 
 
-def _score_transcript(text: str) -> int:
-    """Favor native-script characters and longer transcripts when ranking locales."""
+_ENGLISH_STOPWORDS = {
+    "i", "am", "my", "me", "we", "our", "myself", "self",
+    "the", "and", "is", "are", "was", "were", "for", "that", "this",
+    "with", "you", "your", "have", "from", "they", "will", "good", "hello",
+    "morning", "today", "about", "what", "when", "where", "which", "teaching",
+}
+
+
+_HINDI_STOPWORDS = {
+    "है", "हैं", "मैं", "कि", "को", "के", "का", "की", "से", "में",
+    "पर", "नहीं", "और", "यह", "हम", "आप", "तो", "ही", "भी", "था", "थी", "हूं", "हूँ",
+}
+
+
+def _score_transcript(text: str, locale: str = "") -> int:
+    """Rank candidate locale transcripts, avoiding phonetic transliteration of English/Hindi."""
+    if locale.startswith("en-"):
+        words = {w.strip(".,!?").lower() for w in text.split()}
+        en_hits = len(words & _ENGLISH_STOPWORDS)
+        if en_hits >= 1:
+            return len(text) * 4 + en_hits * 200
+        return len(text)
     non_ascii = sum(1 for ch in text if ord(ch) > 127)
-    return non_ascii * 3 + len(text)
+    score = non_ascii * 3 + len(text)
+    if locale == "hi-IN":
+        hi_hits = len(set(text.split()) & _HINDI_STOPWORDS)
+        if hi_hits >= 1:
+            score += hi_hits * 200
+    return score
 
 
 class SpeechRecognizer:
@@ -100,7 +129,7 @@ class SpeechRecognizer:
                 res_txt = _recognize_google_chunk(sample_audio, loc)
                 if res_txt and len(res_txt.strip()) > 5:
                     txt = res_txt.strip()
-                    return (_score_transcript(txt), loc, txt)
+                    return (_score_transcript(txt, loc), loc, txt)
             except Exception:
                 pass
             return None
@@ -160,25 +189,49 @@ class SpeechRecognizer:
             import speech_recognition as sr
 
             total_duration = _get_wav_duration_seconds(path)
+            logger.info("[SpeechRecognizer] Audio duration=%.2fs, language_code=%s", total_duration, language_code or "auto")
 
             if language_code and language_code != "auto":
                 target_locale = LANG_LOCALE_MAP.get(language_code.lower(), f"{language_code}-IN")
+                t0 = time.time()
                 text = self._transcribe_google_chunks(path, target_locale, total_duration)
+                logger.info("[SpeechRecognizer] Transcribed locale=%s in %.2fs (%d chars)", target_locale, time.time() - t0, len(text or ""))
                 if text:
                     return text, language_code
                 return "[Speech transcription completed - audio recorded]", language_code
 
             recognizer = sr.Recognizer()
+            probe = None
+            t_probe = time.time()
             with sr.AudioFile(str(path)) as source:
-                sample_dur = _PROBE_SAMPLE_SECONDS if total_duration == 0.0 or total_duration > _PROBE_SAMPLE_SECONDS else None
-                sample_audio = recognizer.record(source, duration=sample_dur)
+                if total_duration == 0.0 or total_duration <= _PROBE_SAMPLE_SECONDS:
+                    sample_audio = recognizer.record(source)
+                    probe = self._probe_locale_parallel(sample_audio)
+                else:
+                    # Probe 0s, then 30s, then 60s if intro has music/silence
+                    probe_offsets = [0.0, 30.0, 60.0]
+                    current_pos = 0.0
+                    for offset in probe_offsets:
+                        if offset >= total_duration:
+                            break
+                        if offset > current_pos:
+                            recognizer.record(source, duration=offset - current_pos)
+                            current_pos = offset
+                        sample_audio = recognizer.record(source, duration=_PROBE_SAMPLE_SECONDS)
+                        current_pos += _PROBE_SAMPLE_SECONDS
+                        probe = self._probe_locale_parallel(sample_audio)
+                        if probe:
+                            logger.info("[SpeechRecognizer] Found speech at offset=%.0fs", offset)
+                            break
 
-            probe = self._probe_locale_parallel(sample_audio)
             if probe:
                 best_code, best_locale, sample_text = probe
+                logger.info("[SpeechRecognizer] Auto-detected locale=%s in %.2fs", best_locale, time.time() - t_probe)
                 if total_duration > 0.0 and total_duration <= _PROBE_SAMPLE_SECONDS + 0.5:
                     return sample_text, best_code
+                t_full = time.time()
                 full_text = self._transcribe_google_chunks(path, best_locale, total_duration)
+                logger.info("[SpeechRecognizer] Full chunked transcription (%s) in %.2fs (%d chars)", best_locale, time.time() - t_full, len(full_text or ""))
                 return (full_text or sample_text), best_code
 
         except Exception as e:

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import sys
 import uuid
@@ -36,8 +37,9 @@ from src.utils.drive_downloader import (
 )
 
 app = Flask(__name__)
+logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 app.secret_key = uuid.uuid4().hex
-app.config["MAX_CONTENT_LENGTH"] = 500 * 1024 * 1024
+app.config["MAX_CONTENT_LENGTH"] = 5000 * 1024 * 1024
 
 UPLOAD_DIR = Path(_BASE) / "data" / "uploads"
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
@@ -50,7 +52,7 @@ def bad_request(e):
 
 @app.errorhandler(413)
 def too_large(e):
-    return jsonify({"error": "File too large (max 500MB)"}), 413
+    return jsonify({"error": "File too large (max 5000MB)"}), 413
 
 LANGUAGES = dict(sorted({
     **LANGUAGE_MAP,
@@ -119,13 +121,17 @@ def upload_video():
     save_name = f"{uuid.uuid4().hex}{ext}"
     save_path = UPLOAD_DIR / save_name
     file.save(str(save_path))
+    t_req = time.time()
+    app.logger.info("[/video] Received %s (source_lang=%s, target_langs=%s)", file.filename, source_lang, target_langs)
 
     try:
         result = _process_video_file(save_path, file.filename, source_lang=source_lang, target_langs=target_langs)
         result["filename"] = file.filename
+        app.logger.info("[/video] Completed %s in %.2fs", file.filename, time.time() - t_req)
         return jsonify(result)
 
     except Exception as e:
+        app.logger.exception("[/video] Failed %s after %.2fs: %s", file.filename, time.time() - t_req, e)
         return jsonify({"error": str(e)}), 500
 
     finally:
@@ -188,6 +194,7 @@ def _translate_languages_parallel(translator: ContentTranslator, text: str, targ
 def _process_video_file(video_path: Path, original_filename: str, source_lang: str = "auto", target_langs: list[str] | None = None) -> dict:
     original_stem = Path(original_filename).stem
     proc = VideoProcessor()
+    t0 = time.time()
     meta, has_audio = proc.probe_media(video_path)
     file_size_mb = round(video_path.stat().st_size / (1024 * 1024), 2)
     dur_str = ""
@@ -196,18 +203,23 @@ def _process_video_file(video_path: Path, original_filename: str, source_lang: s
         h, rem = divmod(total_sec, 3600)
         m, s = divmod(rem, 60)
         dur_str = f"{h:02d}:{m:02d}:{s:02d}" if h else f"{m:02d}:{s:02d}"
+    app.logger.info("[_process_video_file] Probed %s: size=%.2fMB, duration=%s, has_audio=%s (%.2fs)", original_filename, file_size_mb, dur_str or "unknown", has_audio, time.time() - t0)
 
     transcription = ""
     if has_audio:
+        t1 = time.time()
         transcription = proc.transcribe(video_path, language=source_lang)
+        app.logger.info("[_process_video_file] Transcribed %s: %d chars in %.2fs", original_filename, len(transcription or ""), time.time() - t1)
 
     translations = {}
     if target_langs and transcription and not transcription.startswith("[") and len(transcription) > 5:
+        t2 = time.time()
         try:
             translator = ContentTranslator(source_lang=source_lang)
             translations = _translate_languages_parallel(translator, transcription, target_langs)
-        except Exception:
-            pass
+            app.logger.info("[_process_video_file] Translated %d languages in %.2fs", len(translations), time.time() - t2)
+        except Exception as e:
+            app.logger.warning("[_process_video_file] Translation failed: %s", e)
 
     body = transcription if (transcription and not transcription.startswith("[") and len(transcription) > 10) else f"This video covers {original_stem.replace('-', ' ').replace('_', ' ')}."
 
@@ -344,12 +356,23 @@ def _process_video_file(video_path: Path, original_filename: str, source_lang: s
 
     first_pattern = next(iter(patterns.values()), body)
 
+    clean_transcript = transcription if transcription and not transcription.startswith("[") else ""
+    structured_aspects = {}
+    if clean_transcript:
+        try:
+            from src.core.aspect_divider import divide_transcription_into_aspects, format_aspects_markdown
+            structured_aspects = divide_transcription_into_aspects(clean_transcript)
+            patterns["interview_aspects"] = format_aspects_markdown(structured_aspects)
+        except Exception as e:
+            app.logger.warning("[_process_video_file] Aspect division failed: %s", e)
+
     return {
         "title": original_stem,
         "duration": dur_str,
         "file_size": f"{file_size_mb} MB",
         "has_audio": has_audio,
-        "transcription": transcription if transcription and not transcription.startswith("[") else "",
+        "transcription": clean_transcript,
+        "structured_aspects": structured_aspects,
         "translations": translations,
         "patterns": patterns,
         "generated_text": first_pattern,
