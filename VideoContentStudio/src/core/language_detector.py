@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import re
 from pathlib import Path
 from typing import Any, Dict
 
@@ -27,6 +28,39 @@ LANGUAGE_NAMES: Dict[str, str] = {
     "ja": "Japanese",
     "ko": "Korean",
     "th": "Thai",
+    "hinglish": "Hinglish",
+}
+
+# Common romanized Hindi (Hinglish) words that are not normal English words.
+_HINGLISH_WORDS: set[str] = {
+    "hai", "hain", "hoon", "hun", "ki", "ke", "ka", "ko", "mein", "nahi", "nahin",
+    "aur", "se", "par", "per", "kya", "kyaa", "yeh", "ye", "vah", "vo", "woh",
+    "hum", "ham", "hamko", "humko", "aap", "tum", "apne", "apna", "apni", "mera",
+    "meri", "mere", "mujhe", "hamara", "hamari", "hamare", "tumhara", "tumhari",
+    "aapka", "aapki", "aapke", "usko", "isko", "jise", "jisko", "jinka", "jinki",
+    "jinke", "jisme", "jismein", "isme", "usme", "unme", "unhone", "hamne", "maine",
+    "tumne", "aapne", "karta", "karti", "karte", "karna", "karne", "karai", "kiya",
+    "kiye", "kijiye", "karo", "dijiye", "diya", "diye", "liya", "liye", "lena",
+    "leta", "leti", "lete", "dena", "deta", "deti", "dete", "raha", "rahi", "rahe",
+    "hua", "hui", "hue", "tha", "thi", "hoga", "hogi", "honge", "bhi", "toh",
+    "tab", "jab", "kyun", "kyunki", "kaise", "kaisa", "kaisi", "kahan", "kab",
+    "kabhi", "kuch", "kuchh", "sab", "sabhi", "sabko", "sabse", "bacche", "bacchon",
+    "bacha", "achha", "accha", "achhi", "acchi", "achhe", "acche", "bahut", "bohot",
+    "abhi", "aaj", "kal", "phir", "fir", "saath", "sath", "bina", "wala", "wali",
+    "wale", "chahiye", "chahie", "hota", "hoti", "hote", "sakte", "sakta", "sakti",
+    "sirf", "matlab", "waise", "jaise", "jaisa", "jaisi", "isliye", "lekin", "magar",
+    "warna", "yahan", "yahaan", "wahan", "idhar", "udhar", "upar", "neeche", "andar",
+    "bahar", "bhai", "dost", "dekho", "dekhte", "dekhenge", "dekha", "samajh", "batao",
+    "bataiye", "pata", "kafi", "sari", "saari", "sare", "saare", "chijen", "cheez",
+    "cheezein", "tarah", "taraf", "vaise", "vagaira", "vagairah", "khud", "janm",
+    "jindagi", "zindagi", "safar", "gana", "gane", "kahana", "kehna", "kaha", "chahunga",
+    "chahata", "chahta", "chahti", "padha", "padhai", "padhate", "padhta", "padhti",
+    "padhte", "padhana", "padhaana", "sikhana", "sikhate", "sikhenge", "banaye", "banaen",
+    "banane", "koi", "kisi", "kahin", "hamesha", "aise", "waisa", "aisa", "itna", "itni",
+    "utna", "thoda", "thodi", "zyada", "jyada", "chale", "chal", "jao", "aao", "jaao",
+    "ruko", "suno", "bolo", "kaho", "mila", "mili", "mile", "milta", "milti", "milte",
+    "milegi", "milega", "lagna", "lagta", "lagti", "lagte", "dikhaya", "dikhaiye",
+    "dikha", "dikhate", "sara", "desh", "logon",
 }
 
 
@@ -36,10 +70,25 @@ class LanguageDetector:
     def __init__(self) -> None:
         self.lang_names = LANGUAGE_NAMES
 
+    @staticmethod
+    def _hinglish_ratio(text: str) -> tuple[float, int, int]:
+        """Return (ratio, marker_hits, latin_word_count) for romanized Hindi text."""
+        words = re.findall(r"[A-Za-z]+", text.lower())
+        if not words:
+            return 0.0, 0, 0
+        hits = sum(1 for w in words if w in _HINGLISH_WORDS)
+        return hits / len(words), hits, len(words)
+
     def detect_from_text(self, text: str) -> Dict[str, Any]:
         """Detect language from text input."""
         if not text or not text.strip():
             return {"language": "English", "language_code": "en", "confidence": 1.0}
+
+        # Romanized Hindi (Hinglish) check. Pure English rarely reaches 3 markers and 8% share.
+        ratio, hits, total_words = self._hinglish_ratio(text)
+        if hits >= 3 and ratio >= 0.08:
+            confidence = round(min(0.99, 0.6 + ratio), 3)
+            return {"language": "Hinglish", "language_code": "hinglish", "confidence": confidence}
 
         try:
             from langdetect import detect_langs

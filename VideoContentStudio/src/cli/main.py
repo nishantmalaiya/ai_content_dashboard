@@ -9,11 +9,15 @@ from rich.panel import Panel
 from rich.table import Table
 from rich import print as rprint
 
+from dotenv import load_dotenv
+
+load_dotenv(dotenv_path=str(Path(__file__).resolve().parents[2] / ".env"))
+
 from src.core.content import ContentPack, ContentPiece, VideoMetadata
 from src.core.translator import ContentTranslator
 from src.core.exporter import ContentExporter
 from src.core.video_processor import VideoProcessor
-from src.core.humanizer import ContentHumanizer
+from src.core.humanizer import ContentHumanizer, DEFAULT_MODEL
 from src.platforms.youtube import YouTubePlatform
 from src.platforms.vimeo import VimeoPlatform
 
@@ -300,7 +304,7 @@ def scan(directory: str) -> None:
 @cli.command()
 @click.argument("text", required=False, default="")
 @click.option("--file", type=click.Path(exists=True), help="Read content from a text file")
-@click.option("--model", default="llama3:latest", help="Ollama model to use (default: llama3:latest)")
+@click.option("--model", default=DEFAULT_MODEL, help=f"Ollama model to use (default: {DEFAULT_MODEL})")
 @click.option("--output", type=click.Path(), help="Save output to file")
 def humanize(text: str, file: str | None, model: str, output: str | None) -> None:
     """Rewrite content with human touch and emotion using AI"""

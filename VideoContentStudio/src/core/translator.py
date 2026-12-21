@@ -1,7 +1,11 @@
 from __future__ import annotations
 from concurrent.futures import ThreadPoolExecutor
+import json
 import os
+import re
+import time
 from typing import Any
+from urllib import request as urllib_request
 
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_openai import ChatOpenAI
@@ -74,6 +78,112 @@ def normalize_and_segment_speech(text: str) -> list[str]:
     return cleaned_parts if cleaned_parts else [text]
 
 
+OLLAMA_TRANSLATE_PROMPT = """You are a translator. Translate the text from {source_language} to {target_language}.
+Rules:
+- Translate every sentence. Do NOT summarize. Do NOT add or remove information.
+- Keep names, school names, brand names, and numbers. You may write them in {target_language} script.
+- Write the whole answer in {target_language}. Do NOT mix languages.
+- Return ONLY the translated text. No notes, no explanations, no Markdown.
+
+Text:
+{text}
+"""
+
+
+def _split_for_ollama(text: str, max_chars: int = 700) -> list[str]:
+    """Split long text into small chunks for local model translation."""
+    units: list[str] = []
+    for sentence in re.split(r"(?<=[.!?।])\s+", text):
+        sentence = sentence.strip()
+        if not sentence:
+            continue
+        if len(sentence) <= max_chars:
+            units.append(sentence)
+            continue
+        current = ""
+        for word in sentence.split():
+            candidate = f"{current} {word}".strip()
+            if len(candidate) > max_chars and current:
+                units.append(current)
+                current = word
+            else:
+                current = candidate
+        if current:
+            units.append(current)
+
+    chunks: list[str] = []
+    current = ""
+    for unit in units:
+        candidate = f"{current} {unit}".strip()
+        if len(candidate) > max_chars and current:
+            chunks.append(current)
+            current = unit
+        else:
+            current = candidate
+    if current:
+        chunks.append(current)
+    return chunks
+
+
+def _translate_with_ollama(text: str, source_language: str, target_language: str) -> str | None:
+    """Translate text with the local Ollama model. Return None on any error."""
+    host = os.getenv("OLLAMA_HOST", "http://localhost:11434").rstrip("/")
+    model = os.getenv("AI_MODEL", "qwen3.5:4b")
+    timeout = int(os.getenv("OLLAMA_TIMEOUT", "180"))
+    num_ctx = int(os.getenv("OLLAMA_NUM_CTX", "16384"))
+
+    translated: list[str] = []
+    for chunk in _split_for_ollama(text):
+        prompt = (OLLAMA_TRANSLATE_PROMPT
+                  .replace("{source_language}", source_language)
+                  .replace("{target_language}", target_language)
+                  .replace("{text}", chunk))
+        payload = json.dumps({
+            "model": model,
+            "prompt": prompt,
+            "stream": False,
+            "think": False,
+            "options": {"temperature": 0.1, "num_ctx": num_ctx},
+        }).encode("utf-8")
+        req = urllib_request.Request(
+            f"{host}/api/generate",
+            data=payload,
+            headers={"Content-Type": "application/json"},
+        )
+        try:
+            with urllib_request.urlopen(req, timeout=timeout) as resp:
+                result = json.loads(resp.read().decode("utf-8"))
+        except Exception as e:
+            print(f"[ContentTranslator] Ollama translation error: {e}")
+            return None
+        part = re.sub(r"<think>.*?</think>", "", result.get("response") or "", flags=re.S).strip()
+        if not part:
+            print("[ContentTranslator] Ollama translation returned no text")
+            return None
+        translated.append(part)
+
+    return " ".join(translated) if translated else None
+
+
+def _translate_clause_google(clause: str, target_code: str, attempts: int = 3) -> str:
+    """Translate one clause with Google, retrying with a growing delay on errors."""
+    from deep_translator import GoogleTranslator
+
+    last_err: Exception | None = None
+    for attempt in range(attempts):
+        try:
+            tr = GoogleTranslator(source="auto", target=target_code).translate(clause)
+            if tr and tr.strip():
+                return tr.strip()
+        except Exception as e:
+            last_err = e
+        if attempt < attempts - 1:
+            time.sleep(1.5 * (attempt + 1))
+    if last_err is not None:
+        raise last_err
+    return ""
+
+
 def translate_text(text: str, source_language: str, target_language: str) -> str:
     """
     Translate transcript while preserving exact meaning, tone, and brand context.
@@ -103,25 +213,29 @@ def translate_text(text: str, source_language: str, target_language: str) -> str
         except Exception as e:
             print(f"[ContentTranslator] OpenAI translation error: {e}")
 
-    # Contextual Meaning-Preserving Translation Engine
+    # Contextual Meaning-Preserving Translation Engine (Google with retries)
     try:
-        from deep_translator import GoogleTranslator
         clauses = normalize_and_segment_speech(text)
 
-        def _translate_clause(clause: str) -> str:
-            tr = GoogleTranslator(source="auto", target=target_code).translate(clause)
-            return tr.strip() if tr else ""
-
         if len(clauses) <= 1:
-            translated_clauses = [c for c in (_translate_clause(clauses[0]),) if c] if clauses else []
+            translated_clauses = [c for c in (_translate_clause_google(clauses[0], target_code),) if c] if clauses else []
         else:
-            with ThreadPoolExecutor(max_workers=min(6, len(clauses))) as pool:
-                translated_clauses = [c for c in pool.map(_translate_clause, clauses) if c]
+            with ThreadPoolExecutor(max_workers=min(2, len(clauses))) as pool:
+                translated_clauses = [c for c in pool.map(lambda c: _translate_clause_google(c, target_code), clauses) if c]
 
-        if translated_clauses:
+        if translated_clauses and len(translated_clauses) == len(clauses):
             return " ".join(translated_clauses)
+        print("[ContentTranslator] Google translation incomplete; trying local Ollama model")
     except Exception as gt_err:
         print(f"[ContentTranslator] GoogleTranslator error: {gt_err}")
+
+    # Local Ollama fallback (works without OpenAI key and without Google access)
+    try:
+        ollama_result = _translate_with_ollama(text, source_language, target_language)
+        if ollama_result:
+            return ollama_result
+    except Exception as ollama_err:
+        print(f"[ContentTranslator] Ollama translation error: {ollama_err}")
 
     return text
 

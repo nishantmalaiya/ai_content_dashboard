@@ -39,6 +39,7 @@ from src.utils.drive_downloader import (
 app = Flask(__name__)
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 app.secret_key = uuid.uuid4().hex
+_LIVE_STATS = {"active_requests": 0, "video_jobs": 0, "translate_jobs": 0}
 app.config["MAX_CONTENT_LENGTH"] = 5000 * 1024 * 1024
 
 UPLOAD_DIR = Path(_BASE) / "data" / "uploads"
@@ -122,6 +123,8 @@ def upload_video():
     save_path = UPLOAD_DIR / save_name
     file.save(str(save_path))
     t_req = time.time()
+    _LIVE_STATS["active_requests"] += 1
+    _LIVE_STATS["video_jobs"] += 1
     app.logger.info("[/video] Received %s (source_lang=%s, target_langs=%s)", file.filename, source_lang, target_langs)
 
     try:
@@ -135,6 +138,7 @@ def upload_video():
         return jsonify({"error": str(e)}), 500
 
     finally:
+        _LIVE_STATS["active_requests"] = max(0, _LIVE_STATS["active_requests"] - 1)
         try:
             save_path.unlink(missing_ok=True)
         except Exception:
@@ -210,14 +214,6 @@ def _process_video_file(video_path: Path, original_filename: str, source_lang: s
         t1 = time.time()
         transcription = proc.transcribe(video_path, language=source_lang)
         app.logger.info("[_process_video_file] Transcribed %s: %d chars in %.2fs", original_filename, len(transcription or ""), time.time() - t1)
-        if transcription and not transcription.startswith("["):
-            try:
-                from src.core.transcript_cleaner import proofread_transcript
-                t_clean = time.time()
-                transcription = proofread_transcript(transcription)
-                app.logger.info("[_process_video_file] Proofread %s in %.2fs", original_filename, time.time() - t_clean)
-            except Exception as e:
-                app.logger.warning("[_process_video_file] Proofread skipped: %s", e)
 
     translations = {}
     if target_langs and transcription and not transcription.startswith("[") and len(transcription) > 5:
@@ -365,6 +361,26 @@ def _process_video_file(video_path: Path, original_filename: str, source_lang: s
     first_pattern = next(iter(patterns.values()), body)
 
     clean_transcript = transcription if transcription and not transcription.startswith("[") else ""
+    speaker_analysis: dict = {}
+    if clean_transcript:
+        try:
+            from src.core.speaker_detector import analyze_speakers, merge_speaker_analysis
+            from src.core.voice_splitter import split_voices_by_audio, locale_for_language
+            from src.core.language_detector import LanguageDetector
+            speaker_analysis = analyze_speakers(clean_transcript)
+            try:
+                lang_code = LanguageDetector().detect_from_text(clean_transcript).get("language_code")
+                t_vs = time.time()
+                voice_split = split_voices_by_audio(
+                    media_path=video_path,
+                    locale=locale_for_language(lang_code),
+                )
+                app.logger.info("[_process_video_file] Voice split %s in %.2fs", original_filename, time.time() - t_vs)
+                speaker_analysis = merge_speaker_analysis(speaker_analysis, voice_split)
+            except Exception as vs_err:
+                app.logger.warning("[_process_video_file] Voice split failed: %s", vs_err)
+        except Exception as e:
+            app.logger.warning("[_process_video_file] Speaker check failed: %s", e)
     structured_aspects = {}
     if clean_transcript:
         try:
@@ -380,6 +396,7 @@ def _process_video_file(video_path: Path, original_filename: str, source_lang: s
         "file_size": f"{file_size_mb} MB",
         "has_audio": has_audio,
         "transcription": clean_transcript,
+        "speaker_analysis": speaker_analysis,
         "structured_aspects": structured_aspects,
         "translations": translations,
         "patterns": patterns,
@@ -675,11 +692,41 @@ def api_translate():
 
     if not source_text.strip():
         return jsonify({"error": "No text provided"}), 400
+    if not target_langs or not isinstance(target_langs, list):
+        return jsonify({"error": "Please select at least one target language."}), 400
 
-    t = ContentTranslator(source_lang=source_lang)
-    results = _translate_languages_parallel(t, source_text, target_langs)
+    include_humanized = bool(data.get("include_humanized", False))
+    _LIVE_STATS["active_requests"] += 1
+    _LIVE_STATS["translate_jobs"] += 1
+    try:
+        t = ContentTranslator(source_lang=source_lang)
+        raw_results = _translate_languages_parallel(t, source_text, target_langs)
+    finally:
+        _LIVE_STATS["active_requests"] = max(0, _LIVE_STATS["active_requests"] - 1)
 
-    return jsonify({"results": results})
+    from src.core.translation_validator import validate_translation
+    humanizer = ContentHumanizer() if include_humanized else None
+
+    details = {}
+    for lang, text_out in raw_results.items():
+        is_err = not text_out or str(text_out).startswith("Error:")
+        validation = validate_translation(source_text, "" if is_err else text_out, lang)
+        humanized_out = ""
+        if include_humanized and not is_err and humanizer is not None:
+            try:
+                humanized_out = humanizer.humanize(text_out)
+            except Exception:
+                humanized_out = ""
+        details[lang] = {
+            "ok": not is_err,
+            "language": LANGUAGES.get(lang, lang),
+            "direct_translation": "" if is_err else text_out,
+            "humanized_translation": humanized_out,
+            "error": str(text_out) if is_err else "",
+            "validation": validation,
+        }
+
+    return jsonify({"results": raw_results, "details": details})
 
 
 @app.route("/api/extract-audio", methods=["POST"])
@@ -749,7 +796,7 @@ def api_humanize():
         return jsonify({"error": "No text provided"}), 400
 
     text = data["text"]
-    model = data.get("model", "llama3:latest")
+    model = data.get("model") or os.getenv("AI_MODEL", "qwen3.5:4b")
     target_langs = data.get("target_langs", [])
 
     try:
@@ -811,6 +858,36 @@ def api_languages():
     return jsonify(LANGUAGES)
 
 
+@app.route("/api/dashboard-stats", methods=["GET"])
+def api_dashboard_stats():
+    db = Database()
+    with db._get_connection() as conn:
+        rows = conn.execute(
+            "SELECT id, status, source_language, target_language, execution_time_ms, created_at "
+            "FROM translation_jobs ORDER BY created_at DESC LIMIT 100"
+        ).fetchall()
+    jobs = [dict(r) for r in rows]
+    db_total = len(jobs)
+    completed = sum(1 for j in jobs if j.get("status") == "completed")
+    processing = sum(1 for j in jobs if j.get("status") == "processing") + _LIVE_STATS["active_requests"]
+    failed = sum(1 for j in jobs if j.get("status") == "failed")
+    total = db_total + _LIVE_STATS["video_jobs"] + _LIVE_STATS["translate_jobs"]
+    completed_total = completed + _LIVE_STATS["video_jobs"] + _LIVE_STATS["translate_jobs"]
+    times = [j["execution_time_ms"] for j in jobs if j.get("status") == "completed" and j.get("execution_time_ms")]
+    avg_sec = round((sum(times) / len(times)) / 1000.0, 1) if times else 0.0
+    success_rate = round((completed_total / total) * 100.0, 1) if total > 0 else 0.0
+    return jsonify({
+        "total_jobs": total,
+        "completed_jobs": completed_total,
+        "processing_jobs": processing,
+        "failed_jobs": failed,
+        "success_rate": success_rate,
+        "avg_time_sec": avg_sec,
+        "languages_count": len(LANGUAGES),
+        "recent_jobs": jobs[:10],
+    })
+
+
 @app.route("/api/v1/media/translate", methods=["POST"])
 def api_v1_media_translate():
     file = request.files.get("video") or request.files.get("file") or request.files.get("audio")
@@ -859,6 +936,15 @@ def api_v1_get_media_translate(job_id: str):
     if not job:
         return jsonify({"error": f"Job not found: {job_id}"}), 404
 
+    speaker_analysis = job.get("speaker_analysis")
+    if not isinstance(speaker_analysis, dict) or not speaker_analysis:
+        speaker_analysis = {}
+        try:
+            from src.core.speaker_detector import analyze_speakers
+            speaker_analysis = analyze_speakers(job.get("transcript") or "")
+        except Exception as e:
+            app.logger.warning("[api_v1_get_media_translate] Speaker check failed: %s", e)
+
     return jsonify({
         "job_id": job["id"],
         "status": job["status"],
@@ -869,6 +955,7 @@ def api_v1_get_media_translate(job_id: str):
         "confidence": job.get("confidence"),
         "original_transcript": job.get("transcript"),
         "translated_transcript": job.get("translation"),
+        "speaker_analysis": speaker_analysis,
         "translated_audio": job.get("audio_url"),
         "dubbed_video": job.get("video_url"),
         "stage_logs": job.get("stage_logs"),

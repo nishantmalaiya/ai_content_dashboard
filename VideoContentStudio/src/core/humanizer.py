@@ -6,9 +6,11 @@ from urllib import request as urllib_request
 
 OLLAMA_HOST = os.getenv("OLLAMA_HOST", "http://localhost:11434")
 DEFAULT_MODEL = os.getenv("AI_MODEL", "llama3:latest")
+OLLAMA_TIMEOUT = int(os.getenv("OLLAMA_TIMEOUT", "180"))
+OLLAMA_NUM_CTX = int(os.getenv("OLLAMA_NUM_CTX", "16384"))
 
 HUMANIZE_PROMPT = """\
-You are a professional content writer who rewrites business descriptions to sound warm, human, and emotionally engaging.
+You are a professional content writer who rewrites content to sound warm, human, and emotionally engaging.
 
 Rewrite the following content to have a natural, conversational tone with human touch. Use:
 - Direct address to the reader (you, your)
@@ -16,6 +18,8 @@ Rewrite the following content to have a natural, conversational tone with human 
 - Natural paragraph flow and line breaks
 - Emotional triggers (comfort, care, trust, joy)
 - Keep all factual information intact
+- Keep the exact same language and script as the content. Do NOT translate. For Hindi or Hinglish content, keep Hindi or Hinglish.
+- Use simple, natural, correct words in that language. Do NOT add new ideas, wishes, or facts.
 - Do NOT use markdown formatting, bullet symbols, or asterisks
 - Preserve the original meaning and all key details
 
@@ -92,7 +96,8 @@ class ContentHumanizer:
                 "model": self.model,
                 "prompt": HUMANIZE_PROMPT.replace("{text}", text),
                 "stream": False,
-                "options": {"temperature": 0.7, "top_p": 0.9},
+                "think": False,
+                "options": {"temperature": 0.5, "top_p": 0.9, "num_ctx": OLLAMA_NUM_CTX},
             }).encode("utf-8")
 
             req = urllib_request.Request(
@@ -100,9 +105,9 @@ class ContentHumanizer:
                 data=payload,
                 headers={"Content-Type": "application/json"},
             )
-            with urllib_request.urlopen(req, timeout=10) as resp:
+            with urllib_request.urlopen(req, timeout=OLLAMA_TIMEOUT) as resp:
                 result = json.loads(resp.read().decode("utf-8"))
-                res = result.get("response", "").strip()
+                res = re.sub(r"<think>.*?</think>", "", result.get("response", ""), flags=re.S).strip()
                 if res:
                     return res
         except Exception as e:

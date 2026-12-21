@@ -40,12 +40,17 @@ class Database:
                     audio_url TEXT,
                     video_url TEXT,
                     stage_logs TEXT,
+                    speaker_analysis TEXT,
                     error_log TEXT,
                     execution_time_ms INTEGER DEFAULT 0,
                     created_at TEXT NOT NULL,
                     updated_at TEXT NOT NULL
                 )
             """)
+            # Add new columns to old databases.
+            cols = {row[1] for row in conn.execute("PRAGMA table_info(translation_jobs)").fetchall()}
+            if "speaker_analysis" not in cols:
+                conn.execute("ALTER TABLE translation_jobs ADD COLUMN speaker_analysis TEXT")
             conn.commit()
 
     def create_job(
@@ -85,6 +90,8 @@ class Database:
         kwargs["updated_at"] = datetime.utcnow().isoformat()
         if "stage_logs" in kwargs and isinstance(kwargs["stage_logs"], list):
             kwargs["stage_logs"] = json.dumps(kwargs["stage_logs"])
+        if isinstance(kwargs.get("speaker_analysis"), (dict, list)):
+            kwargs["speaker_analysis"] = json.dumps(kwargs["speaker_analysis"], ensure_ascii=False)
 
         set_clauses = [f"{key} = ?" for key in kwargs.keys()]
         values = list(kwargs.values())
@@ -118,6 +125,11 @@ class Database:
                     data["stage_logs"] = json.loads(data["stage_logs"])
                 except Exception:
                     data["stage_logs"] = []
+            if data.get("speaker_analysis"):
+                try:
+                    data["speaker_analysis"] = json.loads(data["speaker_analysis"])
+                except Exception:
+                    data["speaker_analysis"] = None
             return data
 
     def list_jobs(self, limit: int = 50) -> List[Dict[str, Any]]:

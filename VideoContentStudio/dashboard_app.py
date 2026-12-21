@@ -9,9 +9,12 @@ _BASE = str(Path(__file__).resolve().parent)
 if _BASE not in sys.path:
     sys.path.insert(0, _BASE)
 
+from dotenv import load_dotenv
+load_dotenv(dotenv_path=str(Path(_BASE) / ".env"))
+
 from src.core.translator import ContentTranslator, LANGUAGE_MAP
 from src.core.exporter import ContentExporter
-from src.core.humanizer import ContentHumanizer
+from src.core.humanizer import ContentHumanizer, DEFAULT_MODEL
 from src.core.content import ContentPiece
 from src.templates import (
     ScriptTemplate, SocialMediaTemplate, SubtitleTemplate,
@@ -299,8 +302,8 @@ def run_pipeline(title, desc, src_lang, target_langs, template_choice):
                     status.update(label=f"✅ {label}", state="complete")
 
                 elif label == "Humanize Content":
-                    humanizer = ContentHumanizer(model="llama3:latest")
-                    st.write("Sending to Ollama (llama3:latest)...")
+                    humanizer = ContentHumanizer()
+                    st.write(f"Sending to Ollama ({humanizer.model})...")
                     humanized = humanizer.humanize(sample_text)
                     step_results["humanized"] = humanized
                     st.text_area("Humanized Output", humanized, height=150)
@@ -429,7 +432,7 @@ def show_humanizer():
     st.markdown('<p class="section-subtitle">Rewrite AI-generated content to sound warm and natural using Ollama (local LLM).</p>',
                 unsafe_allow_html=True)
 
-    st.info("Requires Ollama running locally with `llama3:latest`. "
+    st.info(f"Requires Ollama running locally with `{DEFAULT_MODEL}`. "
             "The model rewrites your text to be more conversational and emotionally engaging.")
 
     text = st.text_area("Content to Humanize", height=200,
@@ -437,7 +440,7 @@ def show_humanizer():
                         placeholder="Enter AI-generated text to humanize...",
                         help="Paste AI-generated text here. The model will rewrite it in a more natural tone.")
 
-    model = st.selectbox("AI Model", options=["llama3:latest", "mistral:latest", "gemma:latest"], index=0,
+    model = st.selectbox("AI Model", options=list(dict.fromkeys([DEFAULT_MODEL, "llama3:latest", "mistral:latest", "gemma:latest"])), index=0,
                          help="Ollama model to use for humanization.")
 
     if st.button("🤖 Humanize Now", type="primary", use_container_width=True):
@@ -453,7 +456,7 @@ def show_humanizer():
             except Exception as e:
                 st.session_state.humanized = None
                 st.error(f"Humanization failed: {e}")
-                st.info("Make sure Ollama is running (`ollama serve`) and the model is pulled (`ollama pull llama3:latest`).")
+                st.info(f"Make sure Ollama is running (`ollama serve`) and the model is pulled (`ollama pull {DEFAULT_MODEL}`).")
 
     if st.session_state.get("humanized"):
         st.markdown("<hr>")

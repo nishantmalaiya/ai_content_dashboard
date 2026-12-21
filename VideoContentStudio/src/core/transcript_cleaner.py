@@ -2,7 +2,11 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from urllib import request as urllib_request
+
+_OLLAMA_TIMEOUT = int(os.getenv("OLLAMA_TIMEOUT", "180"))
+_OLLAMA_NUM_CTX = int(os.getenv("OLLAMA_NUM_CTX", "16384"))
 
 _CLEAN_PROMPT = """\
 You are a transcript proofreader for Hindi, Hinglish, and English speech-to-text output.
@@ -45,15 +49,17 @@ def proofread_transcript(text: str) -> str:
             "model": ai_model,
             "prompt": _CLEAN_PROMPT.replace("{text}", text[:12000]),
             "stream": False,
-            "options": {"temperature": 0.1},
+            "think": False,
+            "options": {"temperature": 0.1, "num_ctx": _OLLAMA_NUM_CTX},
         }).encode("utf-8")
         req = urllib_request.Request(
             f"{ollama_host}/api/generate",
             data=payload,
             headers={"Content-Type": "application/json"},
         )
-        with urllib_request.urlopen(req, timeout=8) as resp:
+        with urllib_request.urlopen(req, timeout=_OLLAMA_TIMEOUT) as resp:
             cleaned = (json.loads(resp.read().decode("utf-8")).get("response") or "").strip()
+            cleaned = re.sub(r"<think>.*?</think>", "", cleaned, flags=re.S).strip()
             if cleaned and len(cleaned) >= len(text) * 0.5:
                 return cleaned
     except Exception:

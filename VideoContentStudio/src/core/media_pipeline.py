@@ -88,6 +88,20 @@ class MediaPipeline:
             self.db.update_job(job_id, transcript=transcript)
             self.db.append_log(job_id, "TRANSCRIPTION_COMPLETED")
 
+            # Real audio voice split + text fallback for speaker labels
+            try:
+                from src.core.speaker_detector import analyze_speakers, merge_speaker_analysis
+                from src.core.voice_splitter import split_voices_by_audio, locale_for_language
+                text_analysis = analyze_speakers(transcript)
+                voice_split = split_voices_by_audio(
+                    media_path=path,
+                    locale=locale_for_language(source_lang_code),
+                )
+                speaker_analysis = merge_speaker_analysis(text_analysis, voice_split)
+                self.db.update_job(job_id, speaker_analysis=speaker_analysis)
+            except Exception as e:
+                print(f"[MediaPipeline] Speaker analysis error: {e}")
+
             # 4. TRANSLATION_COMPLETED
             translator = ContentTranslator(source_lang=source_lang_code)
             translation = translator.translate_text(transcript, target_lang_code)
