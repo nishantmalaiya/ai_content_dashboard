@@ -1298,11 +1298,17 @@
         </div>
     </div>
     <div id="transcription-card" class="pv-card" style="display:none;">
-        <h2><i class="fas fa-microphone" style="color:var(--green);margin-right:0.4rem;"></i> Transcription</h2>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.5rem;">
+            <h2 style="margin:0;"><i class="fas fa-microphone" style="color:var(--green);margin-right:0.4rem;"></i> Transcription</h2>
+            <button type="button" class="pv-btn pv-btn-ghost" onclick="copyTextById('video-transcription', this)"><i class="fas fa-copy"></i> Copy</button>
+        </div>
         <textarea id="video-transcription" readonly style="min-height:100px;"></textarea>
     </div>
     <div id="video-aspects-card" class="pv-card" style="display:none;">
-        <h2><i class="fas fa-list-check" style="color:var(--cyan);margin-right:0.4rem;"></i> Interview Aspects</h2>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.5rem;">
+            <h2 style="margin:0;"><i class="fas fa-list-check" style="color:var(--cyan);margin-right:0.4rem;"></i> Interview Aspects</h2>
+            <button type="button" class="pv-btn pv-btn-ghost" onclick="copyTextById('video-aspect-text', this)"><i class="fas fa-copy"></i> Copy</button>
+        </div>
         <div class="pattern-tabs" style="flex-wrap:wrap;">
             <button type="button" class="pattern-tab active" data-aspect="introduction" onclick="switchAspect('introduction')">Introduction</button>
             <button type="button" class="pattern-tab" data-aspect="profession" onclick="switchAspect('profession')">Profession</button>
@@ -2045,7 +2051,17 @@
         }
     }
 
-    function switchAspect(key) {
+    function copyTextById(elId, btn) {
+    var el = document.getElementById(elId);
+    if (!el || !el.value) return;
+    navigator.clipboard.writeText(el.value).then(function() {
+        var orig = btn.innerHTML;
+        btn.innerHTML = '<i class="fas fa-check"></i> Copied!';
+        setTimeout(function() { btn.innerHTML = orig; }, 1500);
+    });
+}
+
+function switchAspect(key) {
     var aspects = window._structuredAspects || {};
     document.getElementById('video-aspect-text').value = aspects[key] || 'Not mentioned in transcription.';
     document.querySelectorAll('#video-aspects-card .pattern-tab').forEach(function(t) {

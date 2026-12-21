@@ -210,6 +210,14 @@ def _process_video_file(video_path: Path, original_filename: str, source_lang: s
         t1 = time.time()
         transcription = proc.transcribe(video_path, language=source_lang)
         app.logger.info("[_process_video_file] Transcribed %s: %d chars in %.2fs", original_filename, len(transcription or ""), time.time() - t1)
+        if transcription and not transcription.startswith("["):
+            try:
+                from src.core.transcript_cleaner import proofread_transcript
+                t_clean = time.time()
+                transcription = proofread_transcript(transcription)
+                app.logger.info("[_process_video_file] Proofread %s in %.2fs", original_filename, time.time() - t_clean)
+            except Exception as e:
+                app.logger.warning("[_process_video_file] Proofread skipped: %s", e)
 
     translations = {}
     if target_langs and transcription and not transcription.startswith("[") and len(transcription) > 5:

@@ -142,7 +142,7 @@ def divide_transcription_into_aspects(text: str) -> Dict[str, str]:
             data=payload,
             headers={"Content-Type": "application/json"},
         )
-        with urllib_request.urlopen(req, timeout=30) as resp:
+        with urllib_request.urlopen(req, timeout=8) as resp:
             raw = json.loads(resp.read().decode("utf-8")).get("response", "{}")
             parsed = json.loads(raw)
             if isinstance(parsed, dict) and any(parsed.get(k) for k, _ in ASPECT_LABELS):

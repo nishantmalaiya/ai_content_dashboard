@@ -186,6 +186,7 @@ class VideoProcessor:
             "-y",
             "-i", str(path),
             "-vn",
+            "-af", "dynaudnorm",
             "-acodec", "pcm_s16le",
             "-ac", "1",
             "-ar", "16000",
