@@ -113,6 +113,7 @@ def upload_video():
 
     source_lang = request.form.get("source_lang", "auto")
     target_langs = request.form.getlist("target_langs")
+    diarize = str(request.form.get("diarize", "false")).lower() in {"true", "1", "yes", "on"}
 
     ext = Path(file.filename).suffix.lower()
     supported = VideoProcessor.SUPPORTED_EXTENSIONS
@@ -128,7 +129,7 @@ def upload_video():
     app.logger.info("[/video] Received %s (source_lang=%s, target_langs=%s)", file.filename, source_lang, target_langs)
 
     try:
-        result = _process_video_file(save_path, file.filename, source_lang=source_lang, target_langs=target_langs)
+        result = _process_video_file(save_path, file.filename, source_lang=source_lang, target_langs=target_langs, diarize=diarize)
         result["filename"] = file.filename
         app.logger.info("[/video] Completed %s in %.2fs", file.filename, time.time() - t_req)
         return jsonify(result)
@@ -195,7 +196,7 @@ def _translate_languages_parallel(translator: ContentTranslator, text: str, targ
         return dict(pool.map(_one, target_langs))
 
 
-def _process_video_file(video_path: Path, original_filename: str, source_lang: str = "auto", target_langs: list[str] | None = None) -> dict:
+def _process_video_file(video_path: Path, original_filename: str, source_lang: str = "auto", target_langs: list[str] | None = None, diarize: bool = False) -> dict:
     original_stem = Path(original_filename).stem
     proc = VideoProcessor()
     t0 = time.time()
@@ -212,7 +213,24 @@ def _process_video_file(video_path: Path, original_filename: str, source_lang: s
     transcription = ""
     if has_audio:
         t1 = time.time()
-        transcription = proc.transcribe(video_path, language=source_lang)
+        if diarize:
+            import tempfile
+            tmp_wav = Path(tempfile.mktemp(suffix=".wav"))
+            try:
+                proc.extract_audio_16k_wav(video_path, tmp_wav)
+                from src.core.speech_recognizer import LANG_LOCALE_MAP
+                from src.core.speaker_diarizer import transcribe_speaker_turns
+                loc = LANG_LOCALE_MAP.get(source_lang.lower(), "en-IN") if source_lang != "auto" else "en-IN"
+                turns = transcribe_speaker_turns(tmp_wav, locale=loc)
+                if turns:
+                    transcription = "\n\n".join(
+                        f"[{t['speaker']} ({t['start_s']}s-{t['end_s']}s)]: {t['text']}"
+                        for t in turns
+                    )
+            finally:
+                tmp_wav.unlink(missing_ok=True)
+        if not transcription:
+            transcription = proc.transcribe(video_path, language=source_lang)
         app.logger.info("[_process_video_file] Transcribed %s: %d chars in %.2fs", original_filename, len(transcription or ""), time.time() - t1)
 
     translations = {}
@@ -360,7 +378,13 @@ def _process_video_file(video_path: Path, original_filename: str, source_lang: s
 
     first_pattern = next(iter(patterns.values()), body)
 
-    clean_transcript = transcription if transcription and not transcription.startswith("[") else ""
+    clean_transcript = (
+        transcription
+        if transcription
+        and not transcription.startswith("[Speech transcription")
+        and not transcription.startswith("[Transcription failed")
+        else ""
+    )
     speaker_analysis: dict = {}
     if clean_transcript:
         try:

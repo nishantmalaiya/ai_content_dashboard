@@ -1297,7 +1297,10 @@
             <p class="small">Supports MP4, AVI, MOV, MKV, WEBM, FLV, WMV, M4V · Max size: 5000 MB · Recommended length: up to 30 min</p>
             <input type="file" id="video-input" accept=".mp4,.avi,.mov,.mkv,.webm,.flv,.wmv,.m4v">
         </div>
-        <div class="pv-actions" style="margin-top:0.8rem; justify-content:flex-end;">
+        <div class="pv-actions" style="margin-top:0.8rem; justify-content:space-between; align-items:center; flex-wrap:wrap;">
+            <label style="display:flex; align-items:center; gap:0.45rem; font-size:0.82rem; color:var(--text-secondary); cursor:pointer;">
+                <input type="checkbox" id="video-detect-speakers"> Detect Multiple Speakers (Speaker 1 / Speaker 2)
+            </label>
             <button type="button" class="pv-btn pv-btn-primary" id="video-start-btn" disabled onclick="startVideoProcessing()">
                 <i class="fas fa-play"></i> Start
             </button>
@@ -2248,6 +2251,8 @@
         formData.append('video', file);
         const srcLangEl = document.getElementById('transcript-source-lang');
         if (srcLangEl) formData.append('source_lang', srcLangEl.value);
+        const diarizeEl = document.getElementById('video-detect-speakers');
+        if (diarizeEl && diarizeEl.checked) formData.append('diarize', 'true');
         document.querySelectorAll('input[name="video_target_langs"]:checked').forEach(function(cb) {
             formData.append('target_langs', cb.value);
         });

@@ -49,8 +49,8 @@ def segment_speakers(wav_path: str | Path, min_pause_s: float = 0.8, min_turn_s:
     if not rms_list:
         return []
 
-    noise_floor = float(np.percentile(rms_list, 20))
-    speech_thresh = max(noise_floor * 2.5, 150.0)
+    noise_floor = float(np.percentile(rms_list, 30))
+    speech_thresh = max(noise_floor * 1.6, 150.0)
     min_pause_frames = max(1, int(min_pause_s / 0.1))
 
     # Find speech intervals separated by pauses >= min_pause_s
@@ -114,19 +114,28 @@ def transcribe_speaker_turns(wav_path: str | Path, locale: str = "en-IN", max_tu
         raw_bytes = wf.readframes(wf.getnframes())
 
     def _transcribe_one(turn: Dict[str, Any]) -> Dict[str, Any]:
-        b_start = turn["start_sample"] * sampwidth
-        b_end = turn["end_sample"] * sampwidth
-        audio_data = sr.AudioData(raw_bytes[b_start:b_end], rate, sampwidth)
-        txt = ""
-        try:
-            txt = sr.Recognizer().recognize_google(audio_data, language=locale).strip()
-        except Exception:
-            txt = ""
+        max_chunk_samples = rate * 35
+        s_idx = turn["start_sample"]
+        e_idx = turn["end_sample"]
+        parts = []
+        recognizer = sr.Recognizer()
+        while s_idx < e_idx:
+            sub_end = min(s_idx + max_chunk_samples, e_idx)
+            b_start = s_idx * sampwidth
+            b_end = sub_end * sampwidth
+            audio_data = sr.AudioData(raw_bytes[b_start:b_end], rate, sampwidth)
+            try:
+                t = recognizer.recognize_google(audio_data, language=locale).strip()
+                if t:
+                    parts.append(t)
+            except Exception:
+                pass
+            s_idx = sub_end
         return {
             "speaker": turn["speaker"],
             "start_s": turn["start_s"],
             "end_s": turn["end_s"],
-            "text": txt,
+            "text": " ".join(parts),
         }
 
     with ThreadPoolExecutor(max_workers=min(4, len(turns))) as pool:
